@@ -1,0 +1,105 @@
+# 4D Radar, Lidar and GNSS Fusion for Ego-Motion and Multi-Object Tracking
+
+Course project. SJTU Minhang campus data (2024-12-05 sequence): a small sensor vehicle starting in a car park, with scooters and people moving around.
+
+## Goal
+
+1. Estimate the vehicle's motion by fusing 8× 4D radar, 3× lidar and GNSS in a Kalman filter. Each sensor can be turned on/off to compare results.
+2. Track moving objects (scooters, people) using radar and lidar.
+3. Show tracks as boxes on the camera video.
+
+## Data
+
+Not in git. See `data/README.md` for folder layout.
+
+- Radar: 8 folders of `.pcd` files (`x y z rcs doppler`), filename = timestamp in ns, points in sensor frame
+- Lidar: 3 folders (`lidar0/1/2`) of `.pcd` files, ~84k points/frame, per-point timestamps, Innovusion format
+- GNSS: `20241205160828_GNSS.txt`
+- Cameras: 8 zips (~11 GB each) of raw `.yuv`, using 1–2 front cameras only
+- Calibration: `calibration.json` (all extrinsics are sensor → vehicle frame, origin at rear axle)
+
+## Part 1: Ego-motion (core)
+
+- [ ] Load and time-sync radar, lidar, GNSS
+- [ ] Transform all radar points to vehicle frame
+- [ ] Identify lidar0/1/2 → Front/Left/Right mapping
+- [ ] Convert lidar to `.npy`, drop second returns
+- [ ] Merge the 3 lidars in vehicle frame
+- [ ] Radar ego-velocity: RANSAC on Doppler, all 8 radars together
+- [ ] Lidar odometry: ICP between consecutive scans
+- [ ] GNSS: convert lat/lon to local x/y, trim bad start
+- [ ] Kalman filter fusing all three, each sensor switchable on/off
+- [ ] Compare motion models (constant velocity vs coordinated turn, or IMM)
+- [ ] Experiments: each sensor alone vs fused, GNSS outage
+- [ ] Optional: lidar deskewing using per-point timestamps
+
+## Part 2: Multi-object tracking
+
+- [ ] Moving radar points = points that don't fit ego-velocity
+- [ ] Moving lidar points (e.g. remove static background using ego-motion)
+- [ ] Cluster moving points (DBSCAN)
+- [ ] Track with GNN + Kalman filter, radar only
+- [ ] Add lidar measurements
+- [ ] IMM (constant velocity + coordinated turn) for turning scooters
+- [ ] Optional: JPDA, compare with GNN
+
+## Part 3: Camera video
+
+- [ ] Read `.yuv` frames (find resolution, pixel format, timestamps)
+- [ ] Project radar/lidar points onto camera frames
+- [ ] Draw tracks as projected 3D boxes with ID and speed
+
+The camera is used for visualisation and validation, not as a fusion input.
+
+## Deliverables
+
+- [ ] Video: points and ego trajectory on camera
+- [ ] Video: tracked objects as boxes on camera
+- [ ] Slides (15 min talk)
+- [ ] Short report (can refer to slide numbers)
+- [ ] Code + slides zipped and uploaded to Canvas
+
+## Timeline
+
+| Days  | Work |
+|-------|------|
+| 1–3   | Data loading, sync, transforms, lidar mapping, read `.yuv`, first projection on camera |
+| 4–8   | Radar ego-velocity, lidar ICP, GNSS, Kalman filter |
+| 9–10  | Motion model comparison, sensor on/off experiments |
+| 10    | **Checkpoint:** Part 1 works? If not, skip Part 2 and polish Part 1 |
+| 11–15 | Part 2: tracking |
+| 15–16 | Part 3: boxes on video |
+| 17–20 | Videos, slides, report. No new features. |
+
+## Known data issues
+
+- GNSS has no fix for the first ~11 s; heading unreliable until ~20 s
+- GNSS `ENU_X/Y/Z` columns are just lon/lat/alt, not real ENU
+- GNSS altitude drifts ~18 m, don't use z
+- Radar Doppler is not ego-motion compensated
+- Lidar folders are numbered 0–2 but the PDF names them 1–3, so mapping must be checked
+- Lidar `.pcd` files are ASCII and slow to load; use the converted `.npy`
+- Camera `.yuv` has no header: resolution, pixel format and frame timestamps must be found
+- Calibration (2024-10-09) is older than the data (2024-12-05), check projections visually
+- 60° cameras are pinhole, 120° cameras are fisheye; intrinsics are for 3840×2160
+- `calibration.json` spells it `distortion_coeffcients` (typo in the file)
+
+## Working together
+
+A few habits to keep the repo easy for both of us:
+
+- **Branches:** work on a branch (e.g. `feat/radar-ego-velocity`) and open a pull request into `main`. The other person gives it a quick look before merging. No need for a deep review, just a second pair of eyes.
+- **Small commits:** aim for roughly 100–300 changed lines per commit. Smaller commits are easier to review and easier to undo if something breaks.
+- **Commit messages:** we use [Conventional Commits](https://www.conventionalcommits.org/):
+  - `feat: add RANSAC ego-velocity from radar doppler`
+  - `fix: correct radar timestamp conversion to seconds`
+  - `refactor: move calibration loading to utils`
+  - `docs: update known data issues`
+  - `chore: add .npy files to .gitignore`
+- **No data in git:** data stays in `data/` (ignored). Share large files another way.
+- **Keep `main` working:** if something on `main` breaks, fixing it comes first.
+
+## Team
+
+- Person A: radar, GNSS, Kalman filter, tracking
+- Person B: lidar, cameras, videos

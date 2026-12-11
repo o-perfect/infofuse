@@ -1,0 +1,18 @@
+# Python
+venv/
+.venv/
+.env
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Data: keep the folder, ignore contents
+data/*
+!data/README.md
+
+# Large files anywhere
+*.pcd
+*.npy
+*.zip
+*.mp4
+*.yuv
