@@ -16,3 +16,6 @@ data/*
 *.zip
 *.mp4
 *.yuv
+
+# Claude Code: personal local settings
+.claude/settings.local.json
