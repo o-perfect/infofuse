@@ -20,12 +20,12 @@ Not in git. See `data/README.md` for folder layout.
 
 ## Part 1: Ego-motion (core)
 
-- [ ] Load and time-sync radar, lidar, GNSS (lidar done)
-- [ ] Transform all radar points to vehicle frame
+- [ ] Load and time-sync radar, lidar, GNSS (lidar, radar done; GNSS offset open)
+- [x] Transform all radar points to vehicle frame
 - [x] Identify lidar0/1/2 → Front/Left/Right mapping
 - [x] Convert lidar to `.npy`, drop second returns
 - [ ] Merge the 3 lidars in vehicle frame
-- [ ] Radar ego-velocity: RANSAC on Doppler, all 8 radars together
+- [x] Radar ego-velocity: RANSAC on Doppler, all 8 radars together
 - [ ] Lidar odometry: ICP between consecutive scans
 - [ ] GNSS: convert lat/lon to local x/y, trim bad start
 - [ ] Kalman filter fusing all three, each sensor switchable on/off
@@ -76,7 +76,9 @@ The camera is used for visualisation and validation, not as a fusion input.
 - GNSS has no fix for the first ~11 s; heading unreliable until ~20 s
 - GNSS `ENU_X/Y/Z` columns are just lon/lat/alt, not real ENU
 - GNSS altitude drifts ~18 m, don't use z
-- Radar Doppler is not ego-motion compensated
+- Radar Doppler is not ego-motion compensated. Sign: approaching static points are negative
+- The car starts moving at ~3.2 s (radar), but GNSS has no fix until ~11.4 s and reports speed 0 before that
+- GNSS speed seems to lag radar ego-speed by ~0.36 s (speed cross-correlation, broad peak; clearest at the stop at ~62.5 s). Not applied yet
 - Lidar folders are numbered 0–2 but the PDF names them 1–3 - lidar0 = Front, lidar1 = Left, lidar2 = Right
 - lidar2 per-point timestamps are not Unix time: use filename + time since the first point (`dt` in the `.npy`)
 - Lidar `.pcd` files are ASCII and slow to load; use the converted `.npy`
