@@ -2,38 +2,36 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from infofuse.lidar import LIDAR_NAMES, frame_files, load_vehicle_frame
-from infofuse.paths import FIGURES
-from infofuse.sync import nearest_frames, rate_and_gaps
+from infofuse.lidar import LIDAR_NAMES, group_lidar, load_vehicle_frame
+from infofuse.paths import DATA, FIGURES
+from sync import build_index
 
-REF = 0    # reference lidar (Front)
-MAX_OFFSET = 0.05    # [s], half a lidar period
-PLOT_TIME = 30.0    # [s] after the first reference frame
+PLOT_TIME = 30.0    # [s] after the first measurement
 PLOT_RANGE = 30    # [m]
+GAP_FACTOR = 1.5    # a gap = period longer than this many median periods
 COLORS = ("tab:blue", "tab:orange", "tab:green")
 
-files, times = zip(*[frame_files(i) for i in range(3)])
-t0 = times[REF][0]
-t_ref = times[REF]
+idx = build_index(DATA)
+groups = group_lidar(idx)
+complete = [g for g in groups if all(f"lidar{i}" in g for i in range(3))]
+t_ref = np.array([g["t"] for g in complete])
 
-# === rates, gaps, offsets ===
-synced = [nearest_frames(t_ref, t, MAX_OFFSET) for t in times]
-for i, t in enumerate(times):
-    rate, period, gaps = rate_and_gaps(t)
-    idx, offset = synced[i]
-    ms = 1e3 * offset[idx >= 0]
-    print(f"lidar{i} {LIDAR_NAMES[i]}: {len(t)} frames, start {t[0] - t0:+.4f} s, {rate:.3f} Hz, "
-          f"period {1e3 * period.min():.2f}..{1e3 * period.max():.2f} ms, {len(gaps)} gaps, "
-          f"offset median {np.median(ms):+.3f} ms, range {ms.min():+.3f}..{ms.max():+.3f} ms, "
-          f"{np.sum(idx < 0)} unmatched")
-print(f"complete triplets: {np.sum(np.all([idx >= 0 for idx, _ in synced], axis = 0))} / {len(t_ref)}")
+# === rates, gaps, offsets to lidar0 ===
+offsets = []    # [ms]
+for i in range(3):
+    period = np.diff(idx.loc[idx["sensor"] == f"lidar{i}", "t"])
+    offsets.append(np.array([1e3 * (float(g[f"lidar{i}"].stem) - float(g["lidar0"].stem)) for g in complete]))
+    print(f"lidar{i} {LIDAR_NAMES[i]}: {len(period) + 1} frames, {1 / np.median(period):.3f} Hz, "
+          f"{np.sum(period > GAP_FACTOR * np.median(period))} gaps, offset median {np.median(offsets[i]):+.3f} ms, "
+          f"range {offsets[i].min():+.3f}..{offsets[i].max():+.3f} ms")
+print(f"complete groups: {len(complete)} / {len(groups)}")
 
 # === figure: offsets over time + one triplet in the vehicle frame ===
-k = np.argmin(np.abs(t_ref - t0 - PLOT_TIME))
+k = np.argmin(np.abs(t_ref - PLOT_TIME))
 plt.figure(figsize = (14, 6))
 plt.subplot(1, 2, 1)
 for i in (1, 2):
-    plt.plot(t_ref - t0, 1e3 * synced[i][1], ".", color = COLORS[i], label = f"lidar{i} - lidar{REF}")
+    plt.plot(t_ref, offsets[i], ".", color = COLORS[i], label = f"lidar{i} - lidar0")
 plt.yscale("symlog", linthresh = 2)
 plt.xlabel("time [s]")
 plt.ylabel("start offset [ms]")
@@ -41,7 +39,7 @@ plt.grid(color = "0.9")
 plt.legend()
 plt.subplot(1, 2, 2)
 for i in range(3):
-    points = load_vehicle_frame(files[i][synced[i][0][k]], i)
+    points = load_vehicle_frame(complete[k][f"lidar{i}"], i)
     plt.plot(points[:, 0], points[:, 1], ".", markersize = 0.5, color = COLORS[i])
     plt.plot([], [], "o", color = COLORS[i], label = f"lidar{i} {LIDAR_NAMES[i]}")
 plt.plot(0, 0, "k^", label = "rear axle")
@@ -50,7 +48,7 @@ plt.xlim(-PLOT_RANGE, PLOT_RANGE)
 plt.ylim(-PLOT_RANGE, PLOT_RANGE)
 plt.xlabel("x forward [m]")
 plt.ylabel("y left [m]")
-plt.title(f"vehicle frame, t = {t_ref[k] - t0:.1f} s")
+plt.title(f"vehicle frame, t = {t_ref[k]:.1f} s")
 plt.legend(loc = "upper right")
 plt.tight_layout()
 FIGURES.mkdir(parents = True, exist_ok = True)

@@ -1,4 +1,6 @@
 """Lidar loading: ASCII .pcd -> compact .npy -> points in the vehicle frame"""
+from pathlib import Path
+
 import numpy as np
 
 from infofuse.calibration import sensor_to_vehicle, transform_points
@@ -55,3 +57,21 @@ def load_vehicle_frame(path, lidar):
     T = sensor_to_vehicle("lidar", LIDAR_NAMES[lidar])
     points[:, :3] = transform_points(T, points[:, :3])
     return points
+
+
+def group_lidar(idx, ref = "lidar0", window = 0.05):
+    """Like group_radar() in sync.py, for the 3 lidars: closest scan within +-window [s] of ref.
+
+    idx comes from build_index(). The paths point to the converted .npy files, not the .pcd.
+    """
+    scans = {s: g for s, g in idx.groupby("sensor") if s.startswith("lidar")}
+    groups = []
+    for t_ref in scans[ref]["t"]:
+        group = {"t": float(t_ref)}
+        for sensor, g in scans.items():
+            offset = np.abs(g["t"].to_numpy() - t_ref)
+            k = offset.argmin()
+            if offset[k] <= window:
+                group[sensor] = LIDAR_NPY / sensor / f"{Path(g['path'].iloc[k]).stem}.npy"
+        groups.append(group)
+    return groups
