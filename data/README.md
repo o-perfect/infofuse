@@ -26,6 +26,7 @@ Everything in `derived/` can be rebuilt with scripts in the repo.
 
 - Radar filenames: Unix time in **ns**, e.g. `1733386108330967040.pcd`
 - Lidar filenames: Unix time in **s**, e.g. `1733386108.500441.pcd`
+- GNSS `TimeStamp (s)` column: Unix time in **s**, e.g. `1733386108.48`
 - Sequence starts 2024-12-05 16:08:28 Beijing time and is ~68 s long
 
 ## Sensor names (from calibration PDF, 2024-10-09)
@@ -92,3 +93,18 @@ All 1355 radar1 scans have a scan of every other radar within 25 ms (`sync.group
 
 `radar_ego.csv`: one row per group, `t vx vy w speed sigma n_pts n_inl std_vx std_vy std_w`
 (vehicle frame at rear axle, m/s and rad/s, `w` counter-clockwise positive).
+
+## GNSS
+
+245 rows, irregular (~3.6 Hz average, gaps up to ~1.6 s). Columns: `TimeStamp, Latitude,
+Longitude, Altitude, ENU_X/Y/Z (= lon/lat/alt, not ENU), Roll, Pitch, Yaw (deg), Velocity (m/s)`.
+`sync.load_gnss` reads it raw; `infofuse.gnss.load_gnss_local` gives the usable rows with
+`x` east / `y` north in metres around the first kept row (137 rows, from 1733386127.58 = ~19.3 s).
+
+| Rows dropped | Why |
+|---|---|
+| no fix (lat/lon = 0), until ~11.4 s | Yaw = 90 and speed = 0 placeholders |
+| fix but before 1733386127.58 | position jumps 1-4.5 m in 0.1-0.4 s (4-19 m/s, radar: ~0.5 m/s) |
+| same lat/lon as the row before | position not updated (0.06-0.13 s later), not a new measurement |
+
+Check after 30 s, where the car drives straight: 27.5 m GNSS displacement vs 28.2 m radar distance.

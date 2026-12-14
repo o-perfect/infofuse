@@ -27,7 +27,7 @@ Not in git. See `data/README.md` for folder layout.
 - [x] Merge the 3 lidars in vehicle frame
 - [x] Radar ego-velocity: RANSAC on Doppler, all 8 radars together
 - [ ] Lidar odometry: ICP between consecutive scans
-- [ ] GNSS: convert lat/lon to local x/y, trim bad start
+- [x] GNSS: convert lat/lon to local x/y, trim bad start
 - [ ] Kalman filter fusing all three, each sensor switchable on/off
 - [ ] Compare motion models (constant velocity vs coordinated turn, or IMM)
 - [ ] Experiments: each sensor alone vs fused, GNSS outage
@@ -73,7 +73,9 @@ The camera is used for visualisation and validation, not as a fusion input.
 
 ## Known data issues
 
-- GNSS has no fix for the first ~11 s; heading unreliable until ~20 s
+- GNSS has no fix for the first ~11 s; position jumps 1-4.5 m and heading is unreliable until ~19.3 s (`infofuse.gnss` drops these rows)
+- About 1 in 6 GNSS rows repeats the previous lat/lon exactly (position not updated); `infofuse.gnss` drops them
+- GNSS `Yaw` turns counter-clockwise positive like the radar yaw rate, but is ~18° off the driving direction on the straight part (30-62 s): don't use it as heading without an offset
 - GNSS `ENU_X/Y/Z` columns are just lon/lat/alt, not real ENU
 - GNSS altitude drifts ~18 m, don't use z
 - Radar Doppler is not ego-motion compensated. Sign: approaching static points are negative
