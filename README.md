@@ -20,10 +20,10 @@ Not in git. See `data/README.md` for folder layout.
 
 ## Part 1: Ego-motion (core)
 
-- [ ] Load and time-sync radar, lidar, GNSS
+- [ ] Load and time-sync radar, lidar, GNSS (lidar done)
 - [ ] Transform all radar points to vehicle frame
-- [ ] Identify lidar0/1/2 → Front/Left/Right mapping
-- [ ] Convert lidar to `.npy`, drop second returns
+- [x] Identify lidar0/1/2 → Front/Left/Right mapping
+- [x] Convert lidar to `.npy`, drop second returns
 - [ ] Merge the 3 lidars in vehicle frame
 - [ ] Radar ego-velocity: RANSAC on Doppler, all 8 radars together
 - [ ] Lidar odometry: ICP between consecutive scans
@@ -77,7 +77,8 @@ The camera is used for visualisation and validation, not as a fusion input.
 - GNSS `ENU_X/Y/Z` columns are just lon/lat/alt, not real ENU
 - GNSS altitude drifts ~18 m, don't use z
 - Radar Doppler is not ego-motion compensated
-- Lidar folders are numbered 0–2 but the PDF names them 1–3, so mapping must be checked
+- Lidar folders are numbered 0–2 but the PDF names them 1–3 - lidar0 = Front, lidar1 = Left, lidar2 = Right
+- lidar2 per-point timestamps are not Unix time: use filename + time since the first point (`dt` in the `.npy`)
 - Lidar `.pcd` files are ASCII and slow to load; use the converted `.npy`
 - Camera `.yuv` has no header: resolution, pixel format and frame timestamps must be found
 - Calibration (2024-10-09) is older than the data (2024-12-05), check projections visually
