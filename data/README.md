@@ -40,10 +40,40 @@ Everything in `derived/` can be rebuilt with scripts in the repo.
 | radar8  | RadarRearRight   | rear, right       |
 
 Lidar: the PDF uses lidar1 = Left, lidar2 = Right, lidar3 = Front.
-Our folders are `lidar0/1/2`, and that mapping is **not yet checked**.
+Our folders are `lidar0/1/2`. Mapping checked by trying every lidar with every extrinsic and
+measuring the distance from radar points (all 8 radars, 11 frames) to the lidar points:
 
-| Folder | Calibration name | Checked? |
-|--------|------------------|----------|
-| lidar0 | ?                | no       |
-| lidar1 | ?                | no       |
-| lidar2 | ?                | no       |
+| Folder | Calibration name | Median distance | Best wrong extrinsic |
+|--------|------------------|-----------------|----------------------|
+| lidar0 | LidarInnoFront   | 0.16 m          | 1.40 m               |
+| lidar1 | LidarInnoLeft    | 0.22 m          | 1.31 m               |
+| lidar2 | LidarInnoRight   | 0.35 m          | 1.28 m               |
+
+## Converted lidar (`derived/lidar_npy/`)
+
+```
+pip install -r requirements.txt
+python -m scripts.convert_lidar       # about 4 min, 3 GB, skips frames already converted
+python -m scripts.check_lidar_sync    # rates, gaps, offsets + derived/figures/lidar_sync.png
+```
+
+One `float32` array (N, 5) per frame, same name as the `.pcd`: `x y z dt intensity`.
+
+- Points are in the **sensor frame**, so a calibration fix does not need a new conversion.
+  `infofuse.lidar.load_vehicle_frame` applies the extrinsic when loading.
+- `dt` = seconds since the first point of the frame; point time = filename + `dt`.
+  The filename is the time of the first point. A scan lasts about 95 ms.
+- lidar2 per-point timestamps in the `.pcd` are on another clock (Unix time minus
+  1733385520.8546 s, constant), so do not use them directly.
+
+## Lidar sync
+
+All three run at 10.000 Hz, 677 frames, no gaps. Start offsets relative to lidar0:
+
+| Lidar  | Median    | Range                |
+|--------|-----------|----------------------|
+| lidar1 | -0.47 ms  | -0.74 ... -0.43 ms   |
+| lidar2 | -0.49 ms  | -1.20 ... about 0 ms |
+
+Exception: the first lidar2 frame is partial (starts 34 ms late, about 60 % of the points of the next frame).
+Offsets come from the filenames, so they assume the three lidar clocks agree.
