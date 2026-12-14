@@ -24,7 +24,7 @@ Not in git. See `data/README.md` for folder layout.
 - [x] Transform all radar points to vehicle frame
 - [x] Identify lidar0/1/2 → Front/Left/Right mapping
 - [x] Convert lidar to `.npy`, drop second returns
-- [ ] Merge the 3 lidars in vehicle frame
+- [x] Merge the 3 lidars in vehicle frame
 - [x] Radar ego-velocity: RANSAC on Doppler, all 8 radars together
 - [ ] Lidar odometry: ICP between consecutive scans
 - [ ] GNSS: convert lat/lon to local x/y, trim bad start
@@ -81,6 +81,9 @@ The camera is used for visualisation and validation, not as a fusion input.
 - GNSS speed seems to lag radar ego-speed by ~0.36 s (speed cross-correlation, broad peak; clearest at the stop at ~62.5 s). Not applied yet
 - Lidar folders are numbered 0–2 but the PDF names them 1–3 - lidar0 = Front, lidar1 = Left, lidar2 = Right
 - lidar2 per-point timestamps are not Unix time: use filename + time since the first point (`dt` in the `.npy`)
+- Ground is at z ≈ -0.33 m in the vehicle frame; building floors ~0.5 m higher are not removed as ground
+- The 3 lidar sectors do not overlap (blind gaps at about ±55°), so lidar-to-lidar alignment can't be checked from one scan
+- Someone seems to walk next to the vehicle (about 1.5 m to the left) for most of the drive: not static, mask it for ICP
 - Lidar `.pcd` files are ASCII and slow to load; use the converted `.npy`
 - Camera `.yuv` has no header: resolution, pixel format and frame timestamps must be found
 - Calibration (2024-10-09) is older than the data (2024-12-05), check projections visually
