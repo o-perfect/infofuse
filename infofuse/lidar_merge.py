@@ -101,7 +101,7 @@ def voxel_downsample(points, voxel = VOXEL):
     return points[np.sort(np.unique(key, return_index = True)[1])]
 
 
-def clean_scan(points):
-    """Range + ego crop, ground removal and voxel grid with the default parameters."""
-    points, _ = remove_ground(crop_ego(crop_range(points)))
-    return voxel_downsample(points)
+def clean_scan(points, max_range = MAX_RANGE, voxel = VOXEL):
+    """Range + ego crop, ground removal and voxel grid."""
+    points, _ = remove_ground(crop_ego(crop_range(points, max_range)))
+    return voxel_downsample(points, voxel)
