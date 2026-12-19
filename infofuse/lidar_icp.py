@@ -3,13 +3,24 @@
 Each scan is matched to the previous one, giving the motion (dx, dy, dyaw) of the vehicle in the
 frame of the previous scan. The radar is never used here, so the lidar stays an independent sensor
 for the Kalman filter.
+
+Where the parameters come from (sweep = scripts.sweep_lidar_icp, standing start + turn 7-14 s,
+error against the radar ego-velocity):
+- VOXEL 0.2 m, MAX_RANGE 30 m: sweep. 0.1 m is only slightly better (vy 0.023 vs 0.033 m/s) at
+  2.5x the time; 0.5 m is 3x faster but vy gets worse (0.049 m/s); 30 m beats 60 m and is faster.
+- MIN_RANGE 3 m: measured, the person walking next to the vehicle stays within ~2.1 m. The sweep
+  shows no difference with 0 m, because the flatness filter already drops most of that person.
+- MAX_CURVATURE 0.01: tried on 3 short segments, removes the speed bias of the plain version
+  (standing vx bias -0.011 -> 0.001 m/s) and is 2-4x faster. Sweep row with 1.0 = no filter.
+- MAX_NORMAL_Z, K_NORMAL, MAX_DIST, HUBER, MAX_ITER, MIN_STEP: typical values, not tuned.
 """
 import numpy as np
 from scipy.spatial import cKDTree
 
-from infofuse.lidar_merge import LIDAR_ID, MAX_RANGE, VOXEL, clean_scan, merge_scan
+from infofuse.lidar_merge import LIDAR_ID, VOXEL, clean_scan, merge_scan
 
 # === parameters ===
+MAX_RANGE = 30.0              # [m] shorter than in lidar_merge: better and faster (sweep)
 MIN_RANGE = 3.0               # [m] from the rear axle
 K_NORMAL = 10                 # neighbours for the PCA normals
 MAX_CURVATURE = 0.01          # smallest / sum of PCA eigenvalues, drops vegetation and edges
