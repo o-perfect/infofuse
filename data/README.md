@@ -108,3 +108,14 @@ Longitude, Altitude, ENU_X/Y/Z (= lon/lat/alt, not ENU), Roll, Pitch, Yaw (deg),
 | same lat/lon as the row before | position not updated (0.06-0.13 s later), not a new measurement |
 
 Check after 30 s, where the car drives straight: 27.5 m GNSS displacement vs 28.2 m radar distance.
+
+## Lidar odometry
+
+```
+python -m scripts.sweep_lidar_icp           # parameter sweep -> derived/lidar_icp_sweep.csv (~40 min)
+python -m scripts.lidar_odometry [--force]  # whole sequence (~9 min) -> derived/lidar_odom.csv, figures/lidar_icp_*.png
+```
+
+`lidar_odom.csv`: one row per lidar scan from the second one, `t dx dy dyaw vx vy w x y yaw rmse n_corr
+inlier_ratio std_vx std_vy std_w min_eig`. `dx dy dyaw` = motion since the previous scan in its frame,
+`x y yaw` = pose from the start (first row: start pose, no motion yet). Same `t` as `radar_ego.csv`.
