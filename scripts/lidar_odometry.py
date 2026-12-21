@@ -12,9 +12,9 @@ import numpy as np
 import pandas as pd
 
 from infofuse.lidar import group_lidar
-from infofuse.lidar_icp import icp, integrate, load_scan, move, velocities
+from infofuse.lidar_icp import icp, integrate, load_scan, move, scan_time, velocities
 from infofuse.paths import DATA, FIGURES
-from sync import build_index
+from sync import build_index, estimate_offset
 
 OUT = DATA / "derived" / "lidar_odom.csv"
 RESIDUALS = DATA / "derived" / "lidar_icp_residuals.csv"
@@ -24,16 +24,23 @@ MAP_STEP = 10            # one scan out of this many in the map
 MAP_HEIGHT = (0.0, 2.0)  # [m] z slice shown in the map
 TURN = (7, 20)           # [s] for the residuals per lidar
 LOW_EIG, HIGH_RMSE = 0.5, 1.5    # flag scans: min_eig below / rmse above this many medians
+OFFSET_WINDOW = 15.0     # [s] windows for the lidar - radar time offset
 LIDAR_C, RADAR_C = "tab:orange", "tab:blue"
 
 
 def run(groups):
-    """ICP over all scans. Returns the odometry table and the mean residuals per lidar."""
+    """ICP over all scans. Returns the odometry table and the mean residuals per lidar.
+
+    t = scan time from build_index (file name of lidar0), t_mid = middle of the two scan times
+    the motion is measured between (scan_time), i.e. the time the velocities refer to.
+    """
     t = np.array([g["t"] for g in groups])
     fits, residuals = [], []
     previous, guess = load_scan(groups[0]), np.zeros(3)
+    t_scan = [scan_time(previous, groups[0])]
     for k in range(1, len(groups)):
         scan = load_scan(groups[k])
+        t_scan.append(scan_time(scan, groups[k]))
         fit = icp(scan, previous, guess)
         for i in range(3):
             r = fit["residual"][fit["lidar_id"] == i]
@@ -43,16 +50,18 @@ def run(groups):
         if k % 100 == 0:
             print(f"  scan {k} / {len(groups) - 1}", flush = True)
     steps = np.array([f["motion"] for f in fits])
-    std = np.array([np.sqrt(np.diag(f["cov"])) for f in fits]) / np.diff(t)[:, None]
+    t_scan = np.array(t_scan)
+    std = np.array([np.sqrt(np.diag(f["cov"])) for f in fits]) / np.diff(t_scan)[:, None]
     # first row = start pose, no motion measured yet
-    values = np.hstack([steps, velocities(steps, t), [[f[c] for c in ("rmse", "n_corr", "inlier_ratio")] for f in fits],
+    values = np.hstack([steps, velocities(steps, t_scan), [[f[c] for c in ("rmse", "n_corr", "inlier_ratio")] for f in fits],
                         std, [[f["min_eig"]] for f in fits]])
     values = np.vstack([np.full(values.shape[1], np.nan), values])
     names = "dx dy dyaw vx vy w rmse n_corr inlier_ratio std_vx std_vy std_w min_eig".split()
     odom = pd.DataFrame(values, columns = names)
     odom.insert(0, "t", t)
+    odom.insert(1, "t_mid", np.append(np.nan, 0.5 * (t_scan[1:] + t_scan[:-1])))
     odom[["x", "y", "yaw"]] = integrate(steps)
-    order = "t dx dy dyaw vx vy w x y yaw rmse n_corr inlier_ratio std_vx std_vy std_w min_eig".split()
+    order = "t t_mid dx dy dyaw vx vy w x y yaw rmse n_corr inlier_ratio std_vx std_vy std_w min_eig".split()
     return odom[order], pd.DataFrame(residuals)
 
 
@@ -72,8 +81,21 @@ radar = radar[(radar["t"] >= odom["t"].iloc[0]) & (radar["t"] <= odom["t"].iloc[
 v = radar[["vx", "vy", "w"]].to_numpy()
 radar_pose = integrate(0.5 * (v[1:] + v[:-1]) * np.diff(radar["t"])[:, None])
 
+# === time offset to the radar, on t_mid ===
+moving = odom.dropna(subset = ["vx"])
+print(f"t_mid - t: median {1e3 * np.median(moving['t_mid'] - moving['t']):+.1f} ms")
+for c in ("vx", "w"):
+    found = []
+    for start in np.arange(moving["t"].iloc[0], moving["t"].iloc[-1] - OFFSET_WINDOW / 2, OFFSET_WINDOW):
+        part = moving[moving["t"].between(start, start + OFFSET_WINDOW)]
+        offset, _, scores = estimate_offset(radar["t"], radar[c], part["t_mid"], part[c], max_lag = 0.5, step = 0.005)
+        found.append(f"{start:.0f}s: {offset:+.3f} ({scores.max():.2f})")
+    offset, _, scores = estimate_offset(radar["t"], radar[c], moving["t_mid"], moving[c], max_lag = 0.5, step = 0.005)
+    print(f"time to add to lidar t_mid to match radar, {c}: {offset:+.3f} s (corr {scores.max():.3f}); "
+          f"per {OFFSET_WINDOW:.0f} s window: " + ", ".join(found))
+
 # === numbers ===
-diff = {c: odom[c] - np.interp(odom["t"], radar["t"], radar[c]) for c in ("vx", "vy", "w")}
+diff = {c: odom[c] - np.interp(odom["t_mid"], radar["t"], radar[c]) for c in ("vx", "vy", "w")}
 for c, unit in (("vx", "m/s"), ("vy", "m/s"), ("w", "rad/s")):
     print(f"{c:2s} lidar - radar: RMSE {np.sqrt(np.mean(diff[c]**2)):.4f}, mean {diff[c].mean():+.4f} {unit}")
 for name, pose in (("lidar", odom[["x", "y", "yaw"]].to_numpy()), ("radar", radar_pose)):
@@ -117,12 +139,12 @@ plt.figure(figsize = (12, 9))
 for panel, c, scale, unit in ((1, "vx", 1, "m/s"), (3, "w", np.rad2deg(1), "deg/s")):
     plt.subplot(4, 1, panel)
     plt.plot(radar["t"], scale * radar[c], color = RADAR_C, linewidth = 1, label = "radar")
-    plt.plot(odom["t"], scale * odom[c], color = LIDAR_C, linewidth = 1, label = "lidar ICP")
+    plt.plot(odom["t_mid"], scale * odom[c], color = LIDAR_C, linewidth = 1, label = "lidar ICP")
     plt.ylabel(f"{c} [{unit}]")
     plt.grid(color = "0.9")
     plt.legend(loc = "upper right")
     plt.subplot(4, 1, panel + 1)
-    plt.plot(odom["t"], scale * diff[c], color = "0.4", linewidth = 1)
+    plt.plot(odom["t_mid"], scale * diff[c], color = "0.4", linewidth = 1)
     plt.axhline(0, color = "k", linewidth = 0.5)
     plt.ylabel(f"lidar - radar [{unit}]")
     plt.grid(color = "0.9")
