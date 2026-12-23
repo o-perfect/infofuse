@@ -9,7 +9,8 @@ and x, y move with v cos(yaw), v sin(yaw). Only the prediction is nonlinear; eve
 linear (H picks two state entries).
 
 Motion model CTRV (constant turn rate and velocity = coordinated turn), noise = white
-acceleration on v and white angular acceleration on w. The model is a Model(f, jacobian, noise)
+acceleration on v, white angular acceleration on w, and a small random walk on x, y for the
+odometry errors the model does not have (speed scale, slip, timing). The model is a Model(f, jacobian, noise)
 so another one (e.g. constant velocity) can be passed to run() without changing the loop.
 
 GNSS: positions are east/north, not the start frame. The first GNSS fixes (ALIGN_TIME, ALIGN_DIST)
@@ -25,11 +26,14 @@ Noise values (all sensors on, lags applied, scripts.fuse_ego):
   w 0.013 rad/s). The reported std_* of radar_ego.csv and lidar_odom.csv are 10-50x smaller.
 - SIGMA_A, SIGMA_ALPHA: grid 0.1-0.5 x 0.05-0.3, chosen so radar and lidar mean NIS are near 2
   (1.8, 2.3). The trajectory barely depends on them (end yaw within 0.2 deg over the grid).
-- R GNSS 0.3 m: innovation std 0.2-0.3 m. With all sensors GNSS NIS stays ~5 for any Q: GNSS is
-  ~0.45 m behind the filter along the track while driving, ~0 once stopped. The odometry speed is
-  ~2.5 % above the GNSS displacement (data/README.md, GNSS) and the tight radar R on v keeps GNSS
-  from pulling v down (lidar + GNSS: NIS 2.3). Not a time lag: the offset does not change for
-  GNSS lags 0-1.2 s. A speed-scale state would be needed to absorb it.
+- R GNSS 0.3 m: innovation std 0.2-0.3 m.
+- SIGMA_POS 0.015 m/sqrt(s): chosen so the GNSS mean NIS is near 2 (all sensors 1.9). Without it
+  the filter was overconfident: position std 3-7 cm, because position uncertainty only grew
+  through v and yaw, both pinned by the 20 Hz radar. GNSS then corrected ~1 % per fix, so the
+  offset left by the alignment (~0.5 m along the track at 25 s) never decayed: GNSS NIS 5.3,
+  GNSS ~0.55 m behind the track (now 0.15 m). Tuning SIGMA_A / SIGMA_ALPHA could not show this:
+  radar and lidar NIS only see v and w. Not a GNSS problem: time lag checked at the stop, no
+  lever arm, and on the straight 45-61 s GNSS, radar and lidar distances agree within 0.6 %.
 - The fixed alignment takes the filter's heading at ~25 s as correct, so GNSS cannot remove the
   heading drift built up before it (radar turns ~20 % less than lidar, README): the fused yaw
   ends between the two.
@@ -46,6 +50,7 @@ ODOMETRY = ("radar", "lidar")       # sensors measuring (v, w)
 # === noise ===
 SIGMA_A = 0.2                 # [m/s^2] white acceleration on v
 SIGMA_ALPHA = 0.1             # [rad/s^2] white angular acceleration on w
+SIGMA_POS = 0.015             # [m/sqrt(s)] random walk on x, y: unmodelled odometry error
 R_STD = {                     # measurement std per sensor: (v [m/s], w [rad/s]) or (x, y [m])
     "radar": (0.025, 0.012),
     "lidar": (0.055, 0.012),
@@ -91,11 +96,15 @@ def ctrv_jacobian(x, dt):
     return F
 
 
-def ctrv_noise(x, dt, sigma_a=SIGMA_A, sigma_alpha=SIGMA_ALPHA):
-    """Q = G diag(sigma_a^2, sigma_alpha^2) G^T, accelerations constant over dt."""
+def ctrv_noise(x, dt, sigma_a=SIGMA_A, sigma_alpha=SIGMA_ALPHA, sigma_pos=SIGMA_POS):
+    """Q = G diag(sigma_a^2, sigma_alpha^2) G^T (accelerations constant over dt)
+    + sigma_pos^2 dt on x and y."""
     c, s = np.cos(x[YAW]), np.sin(x[YAW])
     G = np.array([[dt**2 / 2 * c, 0], [dt**2 / 2 * s, 0], [0, dt**2 / 2], [dt, 0], [0, dt]])
-    return G @ np.diag([sigma_a**2, sigma_alpha**2]) @ G.T
+    Q = G @ np.diag([sigma_a**2, sigma_alpha**2]) @ G.T
+    Q[X, X] += sigma_pos**2 * dt
+    Q[Y, Y] += sigma_pos**2 * dt
+    return Q
 
 
 CTRV = Model(ctrv_f, ctrv_jacobian, ctrv_noise)
