@@ -1,10 +1,14 @@
 """Tracking with radar only, lidar only and radar + lidar (GNN + KF), same ego pose and settings.
 
-Run: python -m scripts.fused_tracking
-Needs derived/radar_ego.csv, radar_detections.csv (scripts.radar_moving), lidar_detections.csv and
+Run: python -m scripts.fused_tracking [--radar-pose]
+Ego pose: the fused ego-motion KF, derived/kf_radar+lidar+gnss.csv (scripts.fuse_ego), or with
+--radar-pose the integrated radar velocity, derived/radar_ego.csv.
+Needs derived/radar_ego.csv (step times), radar_detections.csv (scripts.radar_moving), lidar_detections.csv and
 lidar_steps.csv (scripts.lidar_moving). Saves derived/tracks_<sensors>.csv,
 derived/tracking_compare.csv and derived/figures/fused_tracking.png.
 """
+import sys
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -17,7 +21,13 @@ LONG, SHORT = 5.0, 2.0      # [s] long tracks; confirmed tracks shorter than SHO
 COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 
 ego = pd.read_csv(DERIVED / "radar_ego.csv")
-times, pose = ego["t"].to_numpy(), integrate_ego(ego)
+times = ego["t"].to_numpy()
+if "--radar-pose" in sys.argv:
+    pose = integrate_ego(ego)
+else:
+    # one row per measurement: keep the last one of each time
+    pose = pd.read_csv(DERIVED / "kf_radar+lidar+gnss.csv")[["t", "x", "y", "yaw"]].drop_duplicates("t", keep = "last")
+print("ego pose:", "radar" if "--radar-pose" in sys.argv else "KF radar + lidar + GNSS")
 radar = pd.read_csv(DERIVED / "radar_detections.csv")
 lidar = pd.read_csv(DERIVED / "lidar_detections.csv")
 lidar_times = pd.read_csv(DERIVED / "lidar_steps.csv")["t"].to_numpy()

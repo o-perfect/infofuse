@@ -121,7 +121,7 @@ and the cluster length (L²/12 along the line of sight).
 
 ```
 python -m scripts.lidar_moving     # -> derived/lidar_detections.csv, lidar_steps.csv, figures/lidar_moving.png
-python -m scripts.fused_tracking   # -> derived/tracks_{radar,lidar,radar+lidar}.csv, tracking_compare.csv, figures/fused_tracking.png
+python -m scripts.fused_tracking [--radar-pose]   # ego pose: KF (scripts.fuse_ego) or radar -> derived/tracks_{radar,lidar,radar+lidar}.csv, tracking_compare.csv, figures/fused_tracking.png
 ```
 
 `lidar_detections.csv`: one row per moving object and scan, vehicle frame: `t x y n_pts length width tall share`.
