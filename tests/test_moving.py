@@ -1,7 +1,7 @@
 import numpy as np
 
 from infofuse.ego_velocity import design_matrix
-from infofuse.moving import detect
+from infofuse.moving import detect, position_cov
 
 EGO = np.array([0.8, 0.0, -0.1])
 ORIGIN = np.array([1.4, 0.2, 0.8])
@@ -19,7 +19,7 @@ def scene(objects, n_static = 200, seed = 0):
     ray = xyz - ORIGIN
     rng_m = np.linalg.norm(ray, axis = 1)
     pts = {"xyz": xyz, "dir": ray / rng_m[:, None], "range": rng_m, "rcs": np.zeros(len(xyz)),
-           "origin": np.tile(ORIGIN, (len(xyz), 1))}
+           "origin": np.tile(ORIGIN, (len(xyz), 1)), "sensor": np.ones(len(xyz), int)}
     pts["doppler"] = design_matrix(pts) @ EGO + (pts["dir"] * vel).sum(axis = 1) + rng.normal(0, 0.03, len(xyz))
     return pts
 
@@ -51,3 +51,23 @@ def test_ghost_tail_behind_close_object_is_dropped():
 def test_object_behind_with_other_speed_is_kept():
     pts = scene([((5, 0.2), (2.0, 0.0), 12, 0.4), ((20, 0.2), (4.0, 0.0), 8, 0.4)])
     assert len(detect(pts, EGO)[0]) == 2
+
+
+def test_frac_radar8_on_a_mixed_cluster():
+    pts = scene([((10, 3), (3.0, 0.0), 12, 0.4)])
+    pts["sensor"][200:203] = 8                         # 3 of the 12 object points from radar8
+    table, _ = detect(pts, EGO)
+    assert len(table) == 1 and table["frac_radar8"].iloc[0] == 0.25
+
+
+def test_position_cov_symmetric_positive_definite():
+    for x, y, f in [(10, 0, 0), (-5, 3, 1), (2, -20, 0.4)]:
+        R = position_cov(x, y, f)
+        np.testing.assert_allclose(R, R.T)
+        assert (np.linalg.eigvalsh(R) > 0).all()
+
+
+def test_position_cov_object_ahead_at_10_m():
+    for f, sigma_x in [(0, 0.30), (1, 0.72)]:
+        sx, sy = np.sqrt(np.diag(position_cov(10.0, 0.0, f)))
+        np.testing.assert_allclose([sx, sy], [sigma_x, 0.40], atol = 0.01)

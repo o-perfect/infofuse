@@ -103,8 +103,9 @@ All 1355 radar1 scans have a scan of every other radar within 25 ms (`sync.group
 (vehicle frame at rear axle, m/s and rad/s, `w` counter-clockwise positive).
 
 `radar_detections.csv`: one row per moving object and group (all 8 radars), vehicle frame at time `t`:
-`t x y vr ux uy n_pts length width rcs`. `vr` = radial speed over ground (away +), `ux uy` = direction
+`t x y vr ux uy n_pts length width rcs frac_radar8`. `vr` = radial speed over ground (away +), `ux uy` = direction
 radar -> object, so `vr = ux * v_x + uy * v_y` for an object velocity over ground in vehicle axes.
+`frac_radar8` = share of the cluster's points from radar8, for the position covariance (`infofuse.moving.position_cov`).
 
 ## GNSS
 

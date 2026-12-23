@@ -87,6 +87,7 @@ The camera is used for visualisation and validation, not as a fusion input.
 - The 3 lidar sectors do not overlap (blind gaps at about ±55°), so lidar-to-lidar alignment can't be checked from one scan
 - A large metal object close to the car (the teal cart, 7-16 s) gives a tail of ghost radar points behind it, up to 50 m long, same line of sight and Doppler: `infofuse.moving` drops most of them
 - Radar detections look ~1.5 deg too far left on the camera image (4 frames checked by eye): check radar/camera yaw and timing before drawing boxes
+- Radar detections use all 8 radars with the `calibration.json` poses as they are: the radar8 x error (0.65 m) and the mounting yaw errors (~1.5°) go into the detection covariance for tracking (`infofuse.moving.position_cov`), they are not corrected
 - The person walking next to the car is a weak radar target: radial speed 0.3-0.7 m/s, detected in ~40 % of the radar groups
 - Someone seems to walk next to the vehicle (about 1.5 m to the left) for most of the drive: not static, mask it for ICP
 - `calibration.json` puts RadarRearRight (radar8) at x = 1.27 m, but the data say ~0.6 m (RearLeft is at 0.63 m). With it the radar yaw rate is ~20 % too low (total -85° vs -107° lidar ICP), so radar8 is left out of the ego-velocity (`infofuse.ego_velocity.EGO_RADARS`): radar1-7 give -115° (`scripts.radar_ablation`). Re-calibrating the radars on the data (positions and mounting yaw) could do better, not done
