@@ -81,7 +81,7 @@ ax.set_aspect("equal")
 ax.set_xlabel("x [m] (start frame)")
 ax.set_ylabel("y [m]")
 ax.set_title(f"trajectory, 2-sigma ellipses every {ELLIPSE_EVERY:.0f} s")
-ax.legend(loc="upper left")
+ax.legend(loc="best")
 
 panels = (("v", "vx", 1, "v [m/s]"), ("w", "w", np.rad2deg(1), "w [deg/s]"), ("yaw", "yaw", np.rad2deg(1), "yaw [deg]"))
 for i, (col, raw, scale, label) in enumerate(panels):
