@@ -17,7 +17,7 @@ error against the radar ego-velocity):
 import numpy as np
 from scipy.spatial import cKDTree
 
-from infofuse.lidar_merge import LIDAR_ID, VOXEL, clean_scan, merge_scan
+from infofuse.lidar_merge import LIDAR_ID, T, VOXEL, clean_scan, merge_scan
 
 # === parameters ===
 MAX_RANGE = 30.0              # [m] shorter than in lidar_merge: better and faster (sweep)
@@ -61,12 +61,13 @@ def normals(xyz, k = K_NORMAL):
 
 
 def prepare(cloud, min_range = MIN_RANGE, max_curvature = MAX_CURVATURE):
-    """Clean merged cloud -> dict with xyz, normal, lidar_id and KD-tree, ready for icp()."""
+    """Clean merged cloud -> dict with xyz, normal, lidar_id, t (Unix s) and KD-tree, ready for icp()."""
     cloud = cloud[np.hypot(cloud[:, 0], cloud[:, 1]) > min_range]
     n, curvature = normals(cloud[:, :3])
     keep = (np.abs(n[:, 2]) < MAX_NORMAL_Z) & (curvature < max_curvature)
     xyz = cloud[keep, :3]
-    return {"xyz": xyz, "normal": n[keep], "lidar_id": cloud[keep, LIDAR_ID].astype(int), "tree": cKDTree(xyz)}
+    return {"xyz": xyz, "normal": n[keep], "lidar_id": cloud[keep, LIDAR_ID].astype(int), "t": cloud[keep, T],
+            "tree": cKDTree(xyz)}
 
 
 def load_scan(group, max_range = MAX_RANGE, voxel = VOXEL, min_range = MIN_RANGE):
@@ -126,6 +127,15 @@ def integrate(increments):
     for step in increments:
         poses.append(compose(poses[-1], step))
     return np.array(poses)
+
+
+def scan_time(scan, group):
+    """Mean time of the points the ICP uses, in seconds since the start like group['t'].
+
+    The lidar file name is the time of the first point and a scan lasts ~95 ms; the flat points
+    used by the ICP are ~65 ms after the file name on average, so this is the time a scan stands for.
+    """
+    return group["t"] + scan["t"].mean() - float(group["lidar0"].stem)
 
 
 def velocities(increments, t):

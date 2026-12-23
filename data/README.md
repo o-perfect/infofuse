@@ -116,6 +116,7 @@ python -m scripts.sweep_lidar_icp           # parameter sweep -> derived/lidar_i
 python -m scripts.lidar_odometry [--force]  # whole sequence (~9 min) -> derived/lidar_odom.csv, figures/lidar_icp_*.png
 ```
 
-`lidar_odom.csv`: one row per lidar scan from the second one, `t dx dy dyaw vx vy w x y yaw rmse n_corr
-inlier_ratio std_vx std_vy std_w min_eig`. `dx dy dyaw` = motion since the previous scan in its frame,
+`lidar_odom.csv`: one row per lidar scan from the second one, `t t_mid dx dy dyaw vx vy w x y yaw rmse n_corr
+inlier_ratio std_vx std_vy std_w min_eig`. `t_mid` = time the velocities refer to: middle of the two
+scans, each at the mean time of its ICP points (~9 ms after `t`). `dx dy dyaw` = motion since the previous scan in its frame,
 `x y yaw` = pose from the start (first row: start pose, no motion yet). Same `t` as `radar_ego.csv`.
