@@ -113,8 +113,9 @@ radar -> object, so `vr = ux * v_x + uy * v_y` for an object velocity over groun
 
 `radar_tracks.csv`: one row per track and radar group, start frame of the radar ego pose (`infofuse.tracking.integrate_ego`):
 `t id x y vx vy sx sy confirmed hit d2`. `sx sy` = position std, `hit` = updated by a detection in this group,
-`d2` = its squared Mahalanobis distance (the NIS, 3 dof). The NIS of the long confirmed tracks is ~0.6, below 3
-on purpose: the measurement covariance holds the constant radar pose errors (`infofuse.moving.position_cov`).
+`d2` = its squared Mahalanobis distance (the NIS, 3 dof). The NIS of the long confirmed tracks is ~0.4, below 3
+on purpose: the measurement covariance holds the constant radar pose errors (`infofuse.moving.position_cov`)
+and the cluster length (L²/12 along the line of sight).
 
 ## Moving objects from the lidar, radar + lidar tracking
 

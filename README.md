@@ -39,7 +39,7 @@ Not in git. See `data/README.md` for folder layout.
 - [x] Moving lidar points: free-space check against the scans 1 s before and after (`infofuse.lidar_moving`)
 - [x] Cluster moving points (DBSCAN), radar and lidar
 - [x] Track with GNN + Kalman filter, radar only
-- [x] Add lidar measurements: sequential radar/lidar update, M/N per sensor (`scripts.fused_tracking`)
+- [x] Add lidar measurements: sequential radar/lidar update, confirmation on radar + lidar hits together (`scripts.fused_tracking`)
 - [ ] IMM (constant velocity + coordinated turn) for turning scooters
 - [ ] Optional: JPDA, compare with GNN
 
@@ -90,7 +90,7 @@ The camera is used for visualisation and validation, not as a fusion input.
 - Radar detections use all 8 radars with the `calibration.json` poses as they are: the radar8 x error (0.65 m) and the mounting yaw errors (~1.5°) go into the detection covariance for tracking (`infofuse.moving.position_cov`), they are not corrected
 - The person walking next to the car is a weak radar target: radial speed 0.3-0.7 m/s, detected in ~40 % of the radar groups
 - Someone seems to walk next to the vehicle (about 1.5 m to the left) for most of the drive: not static, mask it for ICP
-- Lidar moving points (free-space check) are ~13 % false: strips of walls and parked-car edges, and bushes seen through the gaps between parked cars (4-12 m away). In radar + lidar tracking they add ~7 short confirmed tracks (12 vs 5 with radar only); the teal cart still gets 3 overlapping tracks (7-17 s), and a track started by one sensor can be dropped before either sensor alone reaches 6/10 (the scooter from behind is confirmed at 10.1 s, at 8.8 s with the lidar alone). Lidar NIS ~0.5 instead of 2: `SIGMA_LIDAR` (0.3 m) covers the offset of seeing only the visible side, the scan-to-scan noise is smaller
+- Lidar moving points (free-space check) are ~13 % false: strips of walls and parked-car edges, and bushes seen through the gaps between parked cars (4-12 m away). The tracker (`infofuse.tracking`) confirms a track after 8 radar + lidar hits in 1 s and only once it has moved 1 m, and starts no track within 3 m of a confirmed one (the cart is 2.7 m long). With radar + lidar: 13 confirmed tracks, 3 short (< 2 s), the cart is one track (6.4-28 s), the person one track (11.1-63.4 s). Two spurious tracks of ~6 s each remain: a radar ghost at 11-21 m (9.4-15.7 s, 8 hits) and one at 7-9 m (13.7-19.2 s, almost all lidar). These thresholds were chosen on this same sequence, there is no separate test drive. Lidar NIS ~0.5 instead of 2: `SIGMA_LIDAR` (0.3 m) covers the offset of seeing only the visible side, the scan-to-scan noise is smaller
 - `calibration.json` puts RadarRearRight (radar8) at x = 1.27 m, but the data say ~0.6 m (RearLeft is at 0.63 m). With it the radar yaw rate is ~20 % too low (total -85° vs -107° lidar ICP), so radar8 is left out of the ego-velocity (`infofuse.ego_velocity.EGO_RADARS`): radar1-7 give -115° (`scripts.radar_ablation`). Re-calibrating the radars on the data (positions and mounting yaw) could do better, not done
 - Lidar clock seems ~0.14 s behind the radar: lidar ICP velocities, stamped at `t_mid`, line up with the radar after subtracting 0.14 s (vx and w, constant over the drive). Not from the ICP or the scan time convention (+9 ms). Applied in the KF (`infofuse.kf_inputs.LAG`, `--no-lag` turns it off)
 - Lidar ICP is noisier around 29-35, 42-45 and 53 s (less geometry, lower `min_eig`)
