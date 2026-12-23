@@ -45,16 +45,16 @@ Not in git. See `data/README.md` for folder layout.
 
 ## Part 3: Camera video
 
-- [ ] Read `.yuv` frames (find resolution, pixel format, timestamps)
+- [ ] Read `.yuv` frames: UYVY 4:2:2, 3840×2160, name = Unix time in µs (converted to .jpg, script not in the repo yet)
 - [ ] Project radar/lidar points onto camera frames
-- [ ] Draw tracks as projected 3D boxes with ID and speed
+- [x] Draw tracks as projected 3D boxes with ID and speed (`infofuse/camera.py`, `scripts.track_video`)
 
 The camera is used for visualisation and validation, not as a fusion input.
 
 ## Deliverables
 
 - [ ] Video: points and ego trajectory on camera
-- [ ] Video: tracked objects as boxes on camera
+- [x] Video: tracked objects as boxes on camera (`scripts.track_video`)
 - [ ] Slides (15 min talk)
 - [ ] Short report (can refer to slide numbers)
 - [ ] Code + slides zipped and uploaded to Canvas
@@ -86,7 +86,8 @@ The camera is used for visualisation and validation, not as a fusion input.
 - Ground is at z ≈ -0.33 m in the vehicle frame; building floors ~0.5 m higher are not removed as ground
 - The 3 lidar sectors do not overlap (blind gaps at about ±55°), so lidar-to-lidar alignment can't be checked from one scan
 - A large metal object close to the car (the teal cart, 7-16 s) gives a tail of ghost radar points behind it, up to 50 m long, same line of sight and Doppler: `infofuse.moving` drops most of them
-- Radar detections look ~1.5 deg too far left on the camera image (4 frames checked by eye): check radar/camera yaw and timing before drawing boxes
+- Radar detections are ~1.4 deg too far left of the lidar ones and of the camera image, because of the radar mounting yaw in `calibration.json` (0.25 m at 10 m, 0.7 m at 30 m). Not corrected, on purpose: boxes on the camera video fed by the radar are shifted by that much
+- The video keeps a track between two detections far apart (Kalman prediction only): `scripts.track_video` prints these stretches. Track 144 (55-57.5 s, radar only) is almost certainly false, probably a radar reflection of the scooter
 - Radar detections use all 8 radars with the `calibration.json` poses as they are: the radar8 x error (0.65 m) and the mounting yaw errors (~1.5°) go into the detection covariance for tracking (`infofuse.moving.position_cov`), they are not corrected
 - The person walking next to the car is a weak radar target: radial speed 0.3-0.7 m/s, detected in ~40 % of the radar groups
 - Someone seems to walk next to the vehicle (about 1.5 m to the left) for most of the drive: not static, mask it for ICP
