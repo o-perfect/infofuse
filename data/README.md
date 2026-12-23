@@ -114,7 +114,9 @@ Longitude, Altitude, ENU_X/Y/Z (= lon/lat/alt, not ENU), Roll, Pitch, Yaw (deg),
 | fix but before 1733386127.58 | position jumps 1-4.5 m in 0.1-0.4 s (4-19 m/s, radar: ~0.5 m/s) |
 | same lat/lon as the row before | position not updated (0.06-0.13 s later), not a new measurement |
 
-Check after 30 s, where the car drives straight: 27.5 m GNSS displacement vs 28.2 m radar distance.
+Check after 30 s: 27.5 m GNSS displacement vs 28.2 m radar distance. The displacement is a straight
+line and the drive weaves a little, so it is shorter than the path. On the straight 45-61 s the
+distances agree within 0.6 % (GNSS 15.00 m, GNSS speed column 14.92 m, radar 15.00 m, lidar 15.08 m).
 
 ## Lidar odometry
 

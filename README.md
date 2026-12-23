@@ -94,9 +94,9 @@ The camera is used for visualisation and validation, not as a fusion input.
 - Calibration (2024-10-09) is older than the data (2024-12-05), check projections visually
 - 60° cameras are pinhole, 120° cameras are fisheye; intrinsics are for 3840×2160
 - `calibration.json` spells it `distortion_coeffcients` (typo in the file)
-- KF: GNSS is ~0.45 m behind the fused track along the driving direction while moving (~0 once stopped): odometry speed is ~2.5 % above the GNSS displacement. Not a time lag (no change for GNSS lags 0-1.2 s). GNSS NIS ~5 with all sensors, 2.3 with lidar + GNSS
-- KF: the GNSS alignment is fixed once at ~25 s against the filter's own track, so GNSS cannot remove the heading drift from before. Fused yaw ends at -98°, between radar (-85°) and lidar (-107°). Next step: a radar yaw-rate scale state, or GNSS heading
-- KF: dead reckoning covariance is too optimistic (radar only: 2σ ±1.2 m at the end, but ~4.7 m from GNSS) because speed and yaw-rate scale errors are not in the noise model
+- KF case study: GNSS was ~0.55 m behind the fused track along the driving direction (GNSS NIS 5.3). It was a process-noise error, not a GNSS problem: position uncertainty only grew through v and yaw, both pinned by the 20 Hz radar, so the filter kept a 3-7 cm position std and GNSS could not correct the offset left by the alignment. Radar/lidar NIS could not show it (they only see v and w). A random walk on x, y (`SIGMA_POS` 0.015 m/√s) fixes it: GNSS NIS 1.9, gap 0.15 m. Checked first: lag right at the stop, no lever arm, GNSS/radar/lidar distances agree within 0.6 % on the straight 45-61 s
+- KF: the GNSS alignment is fixed once at ~25 s against the filter's own track, so GNSS cannot remove the heading drift from before. Fused yaw ends at -98°, between radar (-85°) and lidar (-107°). The radar yaw-rate error looks like radar8's wrong extrinsic: without radar8 the radar turns -115° (lidar -107°)
+- KF: dead reckoning covariance is too optimistic (radar only: 2σ ±1.2 m at the end, but ~4.7 m from GNSS) because the radar yaw-rate error is not in the noise model
 
 ## Working together
 
