@@ -108,3 +108,15 @@ def test_gnss_only_runs_in_gnss_frame():
 def test_rejects_unknown_sensor():
     with pytest.raises(ValueError):
         run(drive()[2], use=["camera"])
+
+
+def test_merge_subtracts_lags_and_sorts():
+    from infofuse.kf_inputs import LAG, gnss_rows, merge, velocity_rows
+
+    radar = velocity_rows(pd.DataFrame({"t": [0.0, 0.5], "vx": [1.0, np.nan], "w": [0.1, 0.2]}), "radar")
+    lidar = velocity_rows(pd.DataFrame({"t": [0.1], "t_mid": [0.4], "vx": [2.0], "w": [0.3]}), "lidar", "t_mid")
+    gnss = gnss_rows(pd.DataFrame({"t_ns": [10**9 + 500_000_000], "x": [3.0], "y": [4.0]}), t0_ns=10**9)
+    out = merge([radar, lidar, gnss])
+    assert out["sensor"].tolist() == ["radar", "gnss", "lidar"]      # NaN radar row dropped
+    np.testing.assert_allclose(out["t"], [0.0, 0.5 - LAG["gnss"], 0.4 - LAG["lidar"]])
+    assert merge([radar, lidar, gnss], lags=False)["t"].tolist() == [0.0, 0.4, 0.5]

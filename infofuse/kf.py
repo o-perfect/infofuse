@@ -131,7 +131,7 @@ def run(meas, use=SENSORS, model=CTRV, r_std=R_STD):
     """Filter a time-sorted measurement table (t, sensor, z1, z2), using only the sensors in use.
 
     Radar/lidar rows: z1 = vx, z2 = w. GNSS rows: z1, z2 = local x, y (east, north).
-    Returns one row per measurement: t, sensor, x, y, yaw, v, w, std_* and nis (NaN when the row
+    Returns one row per measurement: t, sensor, x, y, yaw, v, w, std_*, cov_xy and nis (NaN when the row
     was not used as an update, e.g. GNSS fixes during the alignment). attrs: frame ('start' or
     'gnss') and, once aligned, gnss_theta, gnss_t (GNSS -> start frame).
     """
@@ -164,9 +164,9 @@ def run(meas, use=SENSORS, model=CTRV, r_std=R_STD):
             if sensor == "gnss" and attrs["frame"] == "start":
                 z = rot(attrs["gnss_theta"]) @ z + attrs["gnss_t"]
             x, P, _, nis = update(x, P, z, H_POS if sensor == "gnss" else H_VEL, R[sensor])
-        rows.append((t, sensor, *x, *np.sqrt(np.diag(P)), nis))
+        rows.append((t, sensor, *x, *np.sqrt(np.diag(P)), P[X, Y], nis))
 
     out = pd.DataFrame(rows, columns=["t", "sensor", "x", "y", "yaw", "v", "w",
-                                      "std_x", "std_y", "std_yaw", "std_v", "std_w", "nis"])
+                                      "std_x", "std_y", "std_yaw", "std_v", "std_w", "cov_xy", "nis"])
     out.attrs.update(attrs)
     return out
