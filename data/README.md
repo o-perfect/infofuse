@@ -116,6 +116,18 @@ radar -> object, so `vr = ux * v_x + uy * v_y` for an object velocity over groun
 `d2` = its squared Mahalanobis distance (the NIS, 3 dof). The NIS of the long confirmed tracks is ~0.6, below 3
 on purpose: the measurement covariance holds the constant radar pose errors (`infofuse.moving.position_cov`).
 
+## Moving objects from the lidar, radar + lidar tracking
+
+```
+python -m scripts.lidar_moving     # -> derived/lidar_detections.csv, lidar_steps.csv, figures/lidar_moving.png
+python -m scripts.fused_tracking   # -> derived/tracks_{radar,lidar,radar+lidar}.csv, tracking_compare.csv, figures/fused_tracking.png
+```
+
+`lidar_detections.csv`: one row per moving object and scan, vehicle frame: `t x y n_pts length width tall share`.
+`t` is on the radar clock (middle of the scan - 0.14 s), `x y` = middle of the visible part, no velocity.
+`lidar_steps.csv`: `t` of every scan used, also those without detections (the tracker counts misses).
+`tracks_*.csv`: same columns as `radar_tracks.csv` plus `sensor` = sensor of that step (`d2`: 3 dof radar, 2 dof lidar).
+
 ## GNSS
 
 245 rows, irregular (~3.6 Hz average, gaps up to ~1.6 s). Columns: `TimeStamp, Latitude,
