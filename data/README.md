@@ -127,7 +127,8 @@ python -m scripts.fused_tracking [--radar-pose]   # ego pose: KF (scripts.fuse_e
 `lidar_detections.csv`: one row per moving object and scan, vehicle frame: `t x y n_pts length width tall share`.
 `t` is on the radar clock (middle of the scan - 0.14 s), `x y` = middle of the visible part, no velocity.
 `lidar_steps.csv`: `t` of every scan used, also those without detections (the tracker counts misses).
-`tracks_*.csv`: same columns as `radar_tracks.csv` plus `sensor` = sensor of that step (`d2`: 3 dof radar, 2 dof lidar).
+`tracks_*.csv`: same columns as `radar_tracks.csv` plus `sensor` = sensor of that step (`d2`: 3 dof radar, 2 dof lidar),
+but in the start frame of the KF pose (`kf_radar+lidar+gnss.csv`), or of the radar ego pose with `--radar-pose`.
 
 ## GNSS
 
