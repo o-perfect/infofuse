@@ -18,6 +18,7 @@ data/
     ├── lidar_npy/lidar{0,1,2}/         # .npy, second returns dropped
     ├── radar_ego.csv                   # radar ego-velocity per radar group, radar1-7 (scripts.radar_ego)
     ├── radar_ego_all8.csv              # same with all 8 radars (scripts.radar_ablation)
+    ├── radar_detections.csv            # moving objects per radar group (scripts.radar_moving)
     ├── radar_ablation.csv              # radar1-8 vs radar1-7 vs lidar, summary table
     └── figures/                        # check plots from scripts/
 ```
@@ -89,6 +90,7 @@ Offsets come from the filenames, so they assume the three lidar clocks agree.
 python -m scripts.check_radar [group_no]   # top view, all 8 radars -> derived/figures/radar_check.png
 python -m scripts.radar_ego [--force]      # ego-velocity + GNSS check -> derived/radar_ego.csv, figures/radar_ego.png
 python -m scripts.radar_ablation [--force] # radar1-8 vs radar1-7 -> derived/radar_ablation.csv, figures/radar_ablation.png
+python -m scripts.radar_moving             # moving objects -> derived/radar_detections.csv, figures/radar_moving.png
 ```
 
 Ego-velocity uses radar1-7 (`infofuse.ego_velocity.EGO_RADARS`): the x of radar8 in `calibration.json`
@@ -99,6 +101,10 @@ All 1355 radar1 scans have a scan of every other radar within 25 ms (`sync.group
 
 `radar_ego.csv` (and `radar_ego_all8.csv`): one row per group, `t vx vy w speed sigma n_pts n_inl std_vx std_vy std_w`
 (vehicle frame at rear axle, m/s and rad/s, `w` counter-clockwise positive).
+
+`radar_detections.csv`: one row per moving object and group (all 8 radars), vehicle frame at time `t`:
+`t x y vr ux uy n_pts length width rcs`. `vr` = radial speed over ground (away +), `ux uy` = direction
+radar -> object, so `vr = ux * v_x + uy * v_y` for an object velocity over ground in vehicle axes.
 
 ## GNSS
 
