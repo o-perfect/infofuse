@@ -1,4 +1,4 @@
-"""Radar ego-velocity from Doppler, all 8 radars together (RANSAC).
+"""Radar ego-velocity from Doppler, all radars together (RANSAC).
 
 Model (planar, vehicle frame at rear axle, x fwd, y left, z up):
 for a static point seen by a radar at position o, the radar moves with
@@ -15,12 +15,20 @@ anyway and serves as a check of the extrinsics (on this sequence |vy| < 0.09 m/s
 
 The returned cov only reflects Doppler noise (inlier residual std ~0.03 m/s), so
 it is far too small for a Kalman filter on its own: it ignores timing between the
-8 radars, the planar model and calibration errors. Inflate it there.
+radars, the planar model and calibration errors. Inflate it there.
+
+radar8 (RearRight) is left out by default (EGO_RADARS): calibration.json puts it at
+x = 1.27 m, but the data say ~0.6 m (RearLeft is at 0.63 m). With so short lever arms
+between the radars, w comes from their position differences, so that one wrong x makes
+the yaw rate ~20 % too low (total yaw -85 deg with radar8, -115 deg without, lidar ICP
+-107 deg; scripts.radar_ablation).
 """
 import numpy as np
 import pandas as pd
 
 from infofuse.radar import load_radar_group
+
+EGO_RADARS = tuple(f"radar{n}" for n in range(1, 8))    # radar8 left out, see above
 
 
 def design_matrix(pts: dict) -> np.ndarray:
@@ -70,12 +78,12 @@ def ransac_ego(pts: dict, thresh=0.1, n_iter=200, min_inliers=10, rng=None) -> d
     return {"vx": x[0], "vy": x[1], "w": x[2], "cov": cov, "sigma": sigma, "inliers": inl}
 
 
-def estimate_all(groups: list, extr: dict, **kw) -> pd.DataFrame:
-    """Run ransac_ego on every radar group. One row per group:
+def estimate_all(groups: list, extr: dict, radars=EGO_RADARS, **kw) -> pd.DataFrame:
+    """Run ransac_ego on every radar group, with the radars in radars. One row per group:
     t, vx, vy, w, speed, sigma, n_pts, n_inl, and std_vx, std_vy, std_w."""
     rows = []
     for g in groups:
-        pts = load_radar_group(g, extr)
+        pts = load_radar_group(g, extr, radars)
         f = ransac_ego(pts, **kw)
         sd = np.sqrt(np.diag(f["cov"]))
         rows.append({"t": g["t"], "vx": f["vx"], "vy": f["vy"], "w": f["w"],

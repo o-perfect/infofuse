@@ -25,7 +25,7 @@ Not in git. See `data/README.md` for folder layout.
 - [x] Identify lidar0/1/2 → Front/Left/Right mapping
 - [x] Convert lidar to `.npy`, drop second returns
 - [x] Merge the 3 lidars in vehicle frame
-- [x] Radar ego-velocity: RANSAC on Doppler, all 8 radars together
+- [x] Radar ego-velocity: RANSAC on Doppler, all radars together (radar8 left out, see known data issues)
 - [x] Lidar odometry: ICP between consecutive scans
 - [x] GNSS: convert lat/lon to local x/y, trim bad start
 - [ ] Kalman filter fusing all three, each sensor switchable on/off
@@ -86,7 +86,7 @@ The camera is used for visualisation and validation, not as a fusion input.
 - Ground is at z ≈ -0.33 m in the vehicle frame; building floors ~0.5 m higher are not removed as ground
 - The 3 lidar sectors do not overlap (blind gaps at about ±55°), so lidar-to-lidar alignment can't be checked from one scan
 - Someone seems to walk next to the vehicle (about 1.5 m to the left) for most of the drive: not static, mask it for ICP
-- Radar yaw rate seems to underestimate the turn by ~20 %: -85° total vs -107° lidar ICP. The map built from lidar poses is sharp, the one from radar poses is smeared, and GNSS after 20 s agrees better with lidar
+- `calibration.json` puts RadarRearRight (radar8) at x = 1.27 m, but the data say ~0.6 m (RearLeft is at 0.63 m). With it the radar yaw rate is ~20 % too low (total -85° vs -107° lidar ICP), so radar8 is left out of the ego-velocity (`infofuse.ego_velocity.EGO_RADARS`): radar1-7 give -115° (`scripts.radar_ablation`). Re-calibrating the radars on the data (positions and mounting yaw) could do better, not done
 - Lidar clock seems ~0.14 s behind the radar: lidar ICP velocities, stamped at `t_mid`, line up with the radar after subtracting 0.14 s (vx and w, constant over the drive). Not from the ICP or the scan time convention (+9 ms). Not applied yet: the KF should use one time offset per sensor
 - Lidar ICP is noisier around 29-35, 42-45 and 53 s (less geometry, lower `min_eig`)
 - Lidar `.pcd` files are ASCII and slow to load; use the converted `.npy`
