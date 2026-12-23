@@ -71,15 +71,16 @@ def to_vehicle(points: np.ndarray, T: np.ndarray) -> dict:
     }
 
 
-def load_radar_group(group: dict, extr: dict) -> dict:
+def load_radar_group(group: dict, extr: dict, radars=None) -> dict:
     """Load all radars of one group (from sync.group_radar) into one point set.
 
+    radars: folder names to use (default all 8); radars missing from the group are skipped.
     Same arrays as to_vehicle(), concatenated, plus:
       sensor   radar number 1..8 for each point
       origin   that radar's position in vehicle frame (needed when the car turns)
     """
     parts = []
-    for folder in sorted(RADAR_NAMES):
+    for folder in sorted(RADAR_NAMES if radars is None else radars):
         if folder not in group:
             continue
         T = extr[folder]
