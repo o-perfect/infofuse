@@ -1,7 +1,8 @@
 """Multi-object tracking of radar and lidar detections: GNN + linear Kalman filter (CV model).
 
-Frame: the start frame of the ego pose (t, x, y, yaw), an input. Here it comes from the radar
-ego-velocity (integrate_ego); the fused ego-motion KF can replace it with no other change.
+Frame: the start frame of the ego pose (t, x, y, yaw), an input. scripts.fused_tracking uses the
+fused ego-motion KF (derived/kf_radar+lidar+gnss.csv from scripts.fuse_ego; --radar-pose for the
+radar one), scripts.radar_tracking the integrated radar ego-velocity (integrate_ego).
 Tracking only needs the pose relative over a few seconds, so a slow drift of the pose does not hurt.
 
 State of a track: (x, y, vx, vy) over ground, start frame. CV model with white acceleration noise.
