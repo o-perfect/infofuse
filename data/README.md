@@ -19,6 +19,7 @@ data/
     ├── radar_ego.csv                   # radar ego-velocity per radar group, radar1-7 (scripts.radar_ego)
     ├── radar_ego_all8.csv              # same with all 8 radars (scripts.radar_ablation)
     ├── radar_ablation.csv              # radar1-8 vs radar1-7 vs lidar, summary table
+    ├── kf_<sensors>[_nolag].csv        # EKF track per sensor set (scripts.fuse_ego), columns: infofuse.kf.run
     └── figures/                        # check plots from scripts/
 ```
 

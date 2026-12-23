@@ -28,7 +28,7 @@ Not in git. See `data/README.md` for folder layout.
 - [x] Radar ego-velocity: RANSAC on Doppler, all radars together (radar8 left out, see known data issues)
 - [x] Lidar odometry: ICP between consecutive scans
 - [x] GNSS: convert lat/lon to local x/y, trim bad start
-- [ ] Kalman filter fusing all three, each sensor switchable on/off
+- [x] Kalman filter fusing all three, each sensor switchable on/off (EKF, `scripts.fuse_ego`)
 - [ ] Compare motion models (constant velocity vs coordinated turn, or IMM)
 - [ ] Experiments: each sensor alone vs fused, GNSS outage
 - [ ] Optional: lidar deskewing using per-point timestamps
@@ -80,7 +80,7 @@ The camera is used for visualisation and validation, not as a fusion input.
 - GNSS altitude drifts ~18 m, don't use z
 - Radar Doppler is not ego-motion compensated. Sign: approaching static points are negative
 - The car starts moving at ~3.2 s (radar), but GNSS has no fix until ~11.4 s and reports speed 0 before that
-- GNSS speed seems to lag radar ego-speed by ~0.36 s (speed cross-correlation, broad peak; clearest at the stop at ~62.5 s). Not applied yet
+- GNSS speed seems to lag radar ego-speed by ~0.36 s (speed cross-correlation, broad peak; clearest at the stop at ~62.5 s). Applied in the KF (`infofuse.kf_inputs.LAG`, `--no-lag` turns it off)
 - Lidar folders are numbered 0–2 but the PDF names them 1–3 - lidar0 = Front, lidar1 = Left, lidar2 = Right
 - lidar2 per-point timestamps are not Unix time: use filename + time since the first point (`dt` in the `.npy`)
 - Ground is at z ≈ -0.33 m in the vehicle frame; building floors ~0.5 m higher are not removed as ground
@@ -94,6 +94,9 @@ The camera is used for visualisation and validation, not as a fusion input.
 - Calibration (2024-10-09) is older than the data (2024-12-05), check projections visually
 - 60° cameras are pinhole, 120° cameras are fisheye; intrinsics are for 3840×2160
 - `calibration.json` spells it `distortion_coeffcients` (typo in the file)
+- KF: GNSS is ~0.45 m behind the fused track along the driving direction while moving (~0 once stopped): odometry speed is ~2.5 % above the GNSS displacement. Not a time lag (no change for GNSS lags 0-1.2 s). GNSS NIS ~5 with all sensors, 2.3 with lidar + GNSS
+- KF: the GNSS alignment is fixed once at ~25 s against the filter's own track, so GNSS cannot remove the heading drift from before. Fused yaw ends at -98°, between radar (-85°) and lidar (-107°). Next step: a radar yaw-rate scale state, or GNSS heading
+- KF: dead reckoning covariance is too optimistic (radar only: 2σ ±1.2 m at the end, but ~4.7 m from GNSS) because speed and yaw-rate scale errors are not in the noise model
 
 ## Working together
 
