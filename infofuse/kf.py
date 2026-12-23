@@ -21,7 +21,8 @@ starting at the first fix ALIGN_DIST away from the first one.
 
 Yaw is not wrapped (no yaw measurement), so the total turn can be read directly.
 
-Noise values (all sensors on, lags applied, scripts.fuse_ego):
+Noise values (tuned with radar1-8, all sensors on, lags applied, scripts.fuse_ego; checked again
+with radar1-7: mean NIS radar 1.92, lidar 2.09, GNSS 1.64, so kept):
 - R radar/lidar: std of the filter innovations (radar v 0.024 m/s, w 0.013 rad/s; lidar v 0.057 m/s,
   w 0.013 rad/s). The reported std_* of radar_ego.csv and lidar_odom.csv are 10-50x smaller.
 - SIGMA_A, SIGMA_ALPHA: grid 0.1-0.5 x 0.05-0.3, chosen so radar and lidar mean NIS are near 2
@@ -35,8 +36,9 @@ Noise values (all sensors on, lags applied, scripts.fuse_ego):
   radar and lidar NIS only see v and w. Not a GNSS problem: time lag checked at the stop, no
   lever arm, and on the straight 45-61 s GNSS, radar and lidar distances agree within 0.6 %.
 - The fixed alignment takes the filter's heading at ~25 s as correct, so GNSS cannot remove the
-  heading drift built up before it (radar turns ~20 % less than lidar, README): the fused yaw
-  ends between the two.
+  heading drift built up before it. With radar1-7 the radar turns -115 deg and the lidar -107 deg;
+  the fused yaw ends at -113 deg, closer to the radar (smaller R). Which is right cannot be told
+  from GNSS here.
 """
 from typing import NamedTuple
 

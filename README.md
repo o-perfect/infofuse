@@ -87,16 +87,16 @@ The camera is used for visualisation and validation, not as a fusion input.
 - The 3 lidar sectors do not overlap (blind gaps at about ±55°), so lidar-to-lidar alignment can't be checked from one scan
 - Someone seems to walk next to the vehicle (about 1.5 m to the left) for most of the drive: not static, mask it for ICP
 - `calibration.json` puts RadarRearRight (radar8) at x = 1.27 m, but the data say ~0.6 m (RearLeft is at 0.63 m). With it the radar yaw rate is ~20 % too low (total -85° vs -107° lidar ICP), so radar8 is left out of the ego-velocity (`infofuse.ego_velocity.EGO_RADARS`): radar1-7 give -115° (`scripts.radar_ablation`). Re-calibrating the radars on the data (positions and mounting yaw) could do better, not done
-- Lidar clock seems ~0.14 s behind the radar: lidar ICP velocities, stamped at `t_mid`, line up with the radar after subtracting 0.14 s (vx and w, constant over the drive). Not from the ICP or the scan time convention (+9 ms). Not applied yet: the KF should use one time offset per sensor
+- Lidar clock seems ~0.14 s behind the radar: lidar ICP velocities, stamped at `t_mid`, line up with the radar after subtracting 0.14 s (vx and w, constant over the drive). Not from the ICP or the scan time convention (+9 ms). Applied in the KF (`infofuse.kf_inputs.LAG`, `--no-lag` turns it off)
 - Lidar ICP is noisier around 29-35, 42-45 and 53 s (less geometry, lower `min_eig`)
 - Lidar `.pcd` files are ASCII and slow to load; use the converted `.npy`
 - Camera `.yuv` has no header: resolution, pixel format and frame timestamps must be found
 - Calibration (2024-10-09) is older than the data (2024-12-05), check projections visually
 - 60° cameras are pinhole, 120° cameras are fisheye; intrinsics are for 3840×2160
 - `calibration.json` spells it `distortion_coeffcients` (typo in the file)
-- KF case study: GNSS was ~0.55 m behind the fused track along the driving direction (GNSS NIS 5.3). It was a process-noise error, not a GNSS problem: position uncertainty only grew through v and yaw, both pinned by the 20 Hz radar, so the filter kept a 3-7 cm position std and GNSS could not correct the offset left by the alignment. Radar/lidar NIS could not show it (they only see v and w). A random walk on x, y (`SIGMA_POS` 0.015 m/√s) fixes it: GNSS NIS 1.9, gap 0.15 m. Checked first: lag right at the stop, no lever arm, GNSS/radar/lidar distances agree within 0.6 % on the straight 45-61 s
-- KF: the GNSS alignment is fixed once at ~25 s against the filter's own track, so GNSS cannot remove the heading drift from before. Fused yaw ends at -98°, between radar (-85°) and lidar (-107°). The radar yaw-rate error looks like radar8's wrong extrinsic: without radar8 the radar turns -115° (lidar -107°)
-- KF: dead reckoning covariance is too optimistic (radar only: 2σ ±1.2 m at the end, but ~4.7 m from GNSS) because the radar yaw-rate error is not in the noise model
+- KF case study: GNSS was ~0.55 m behind the fused track along the driving direction (GNSS NIS 5.3). It was a process-noise error, not a GNSS problem: position uncertainty only grew through v and yaw, both pinned by the 20 Hz radar, so the filter kept a 3-7 cm position std and GNSS could not correct the offset left by the alignment. Radar/lidar NIS could not show it (they only see v and w). A random walk on x, y (`SIGMA_POS` 0.015 m/√s) fixes it: GNSS NIS 1.9, gap 0.15 m (numbers with radar1-8; with radar1-7 GNSS NIS 1.6). Checked first: lag right at the stop, no lever arm, GNSS/radar/lidar distances agree within 0.6 % on the straight 45-61 s
+- KF: the GNSS alignment is fixed once at ~25 s against the filter's own track, so GNSS cannot remove the heading drift from before. With radar1-7 the fused yaw ends at -113°, between radar (-115°) and lidar (-107°), closer to the radar (smaller R). GNSS cannot tell which is right before ~25 s
+- KF: without GNSS the covariance is about right for the radar (radar only: 2σ ±1.1 m at the end, 0.9 m RMS from GNSS; it was ±1.2 m vs 4.7 m with radar8) but still too small for the lidar (±1.7 m vs 2.5 m). GNSS placed with the all-sensor alignment, so a rough check
 
 ## Working together
 

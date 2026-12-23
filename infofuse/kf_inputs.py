@@ -3,7 +3,7 @@
 Times are seconds since the first measurement of build_index(), the same t as radar_ego.csv and
 lidar_odom.csv. The radar is the time reference; LAG is subtracted from the other sensors' times
 (both found by speed cross-correlation against the radar, see README "Known data issues"):
-- lidar 0.14 s: on the ICP velocities stamped at t_mid (fix/lidar-timing). If lidar_odom.csv has
+- lidar 0.14 s: on the ICP velocities stamped at t_mid. If lidar_odom.csv has
   no t_mid column, t is used (~9 ms earlier, within the accuracy of the lag).
 - GNSS 0.36 s: found on the speed; assumed to hold for the position too.
 """
