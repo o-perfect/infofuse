@@ -1,4 +1,4 @@
-"""Multi-object tracking of the radar detections: GNN + linear Kalman filter (CV model).
+"""Multi-object tracking of radar and lidar detections: GNN + linear Kalman filter (CV model).
 
 Frame: the start frame of the ego pose (t, x, y, yaw), an input. Here it comes from the radar
 ego-velocity (integrate_ego); the fused ego-motion KF can replace it with no other change.
@@ -9,15 +9,19 @@ Measurement of a detection (infofuse.moving.detect): z = (x, y, vr), with
     vr = ux * vx + uy * vy            (radial speed over ground, u = direction radar -> object)
 which is linear in the state once u is rotated into the start frame: a plain KF, no EKF.
 Position covariance = Rot(yaw) @ position_cov @ Rot(yaw).T (radar pose errors included).
+A lidar detection (infofuse.lidar_moving.detect) is z = (x, y) only: the velocity then comes from
+the CV model. Radar and lidar are updated one after the other, each at its own time (sequential
+update): no need to match radar and lidar detections with each other first.
 
-Every step (one per radar group, also the groups without detections):
+Every step (one per radar group or lidar scan, also those without detections):
 1. predict all tracks;
-2. gate: squared Mahalanobis distance d2 = nu' S^-1 nu < chi2(3 dof, GATE_PROB);
+2. gate: squared Mahalanobis distance d2 = nu' S^-1 nu < chi2(GATE_PROB), 3 dof radar, 2 lidar;
 3. GNN: one detection per track at most, minimum total cost d2 + log det S
    (scipy linear_sum_assignment); a pair outside the gate cannot be chosen;
 4. update the assigned tracks; a detection left over starts a tentative track;
-5. management: a tentative track is confirmed after M_HITS hits in the last N_SCANS steps and
-   dropped if it cannot get there; any track is deleted after T_DELETE s without a hit.
+5. management: a tentative track is confirmed after M_HITS hits in the last N_SCANS steps of one
+   sensor (counted per sensor: a person seen only by the lidar must not collect radar misses) and
+   dropped if no sensor gets there; any track is deleted after T_DELETE s without a hit.
 """
 import numpy as np
 import pandas as pd
@@ -29,9 +33,10 @@ from infofuse.moving import position_cov
 
 Q_ACC = 1.0            # [m^2/s^3] white acceleration noise density (scooters speed up and turn)
 SIGMA_VR = 0.15        # [m/s] radial speed noise of a detection (median over the cluster)
-GATE_PROB = 0.99       # gate: chi2 quantile, 3 dof
+SIGMA_LIDAR = 0.3      # [m] lidar position: only the visible side of the object is measured
+GATE_PROB = 0.99       # gate: chi2 quantile, dof = length of z
 INIT_SIGMA_VR = 0.3    # [m/s] new track: speed along the line of sight = vr, this uncertain
-INIT_SIGMA_ACROSS = 3.0  # [m/s] new track: speed across the line of sight = 0, this uncertain
+INIT_SIGMA_ACROSS = 3.0  # [m/s] new track: speed across the line of sight = 0, this uncertain (lidar: both axes)
 # Track management, from scripts.radar_tracking (3/5 vs 6/10, 1.5 vs 2.5 s): 6/10 confirms about a
 # third of the short ghost tracks of 3/5 and keeps every scooter whole, but confirms the weak person
 # (seen in ~40 % of the groups) later. 2.5 s bridges the 2 s gaps of a scooter crossing the line of
@@ -93,8 +98,18 @@ def to_start_frame(det, ego_pose):
     return out
 
 
+def lidar_to_start_frame(det, ego_pose):
+    """Measurements of one lidar scan's detections in the start frame: list of (z, H, R)."""
+    H, R, Rz = np.eye(2, 4), SIGMA_LIDAR**2 * np.eye(2), rot(ego_pose[2])
+    return [(np.array(ego_pose[:2]) + Rz @ [d.x, d.y], H, R) for d in det.itertuples()]
+
+
 def new_track(z, H, R):
     """State and covariance of a track started from one measurement."""
+    if len(z) == 2:      # lidar: position only, speed 0 and very uncertain
+        P = np.diag([0.0, 0.0, INIT_SIGMA_ACROSS**2, INIT_SIGMA_ACROSS**2])
+        P[:2, :2] = R
+        return np.r_[z, 0.0, 0.0], P
     u = H[2, 2:] / np.linalg.norm(H[2, 2:])
     n = np.array([-u[1], u[0]])
     x = np.r_[z[:2], z[2] * u]
@@ -106,7 +121,7 @@ def new_track(z, H, R):
 
 def cost_matrix(tracks, meas):
     """Cost d2 + log det S of every track-measurement pair (NO_GATE outside the gate), and d2."""
-    gate = chi2.ppf(GATE_PROB, 3)
+    gate = chi2.ppf(GATE_PROB, len(meas[0][0]))
     cost = np.full((len(tracks), len(meas)), NO_GATE)
     d2 = np.full_like(cost, np.inf)
     for i, tr in enumerate(tracks):
@@ -126,17 +141,30 @@ def update(tr, z, H, R):
     tr["P"] = (np.eye(4) - K @ H) @ tr["P"]
 
 
-def run(times, pose, det, m_hits = M_HITS, n_scans = N_SCANS, t_delete = T_DELETE):
+def by_step(times, det):
+    """{step number: detections of that step}."""
+    return dict(iter(det.groupby(np.searchsorted(times, det["t"] - 1e-3))))
+
+
+def run(times, pose, det, m_hits = M_HITS, n_scans = N_SCANS, t_delete = T_DELETE,
+        lidar_times = (), lidar_det = None):
     """Track over all step times (one per radar group). det: radar_detections table, its t on
-    the same clock as times. Returns one row per track and step: t id x y vx vy sx sy confirmed
-    hit d2 (d2 = squared Mahalanobis distance of the assigned detection, NaN without a hit)."""
-    det_by_step = dict(iter(det.groupby(np.searchsorted(times, det["t"] - 1e-3))))
-    tracks, rows, next_id, t_prev = [], [], 0, times[0]
-    for k, t in enumerate(times):
+    the same clock as times. lidar_times, lidar_det: the same for the lidar (optional), already
+    on the radar clock. Returns one row per track and step: t id x y vx vy sx sy confirmed
+    hit d2 sensor (d2 = squared Mahalanobis distance of the assigned detection, NaN without a hit;
+    sensor = the one of this step)."""
+    steps = [(t, "radar", k) for k, t in enumerate(times)]
+    tables, convert = {"radar": by_step(times, det)}, {"radar": to_start_frame, "lidar": lidar_to_start_frame}
+    if lidar_det is not None:
+        steps = sorted(steps + [(t, "lidar", k) for k, t in enumerate(lidar_times)])
+        tables["lidar"] = by_step(lidar_times, lidar_det)
+    tracks, rows, next_id, t_prev = [], [], 0, steps[0][0]
+    for t, sensor, k in steps:
         F, Q = cv_model(t - t_prev)
         for tr in tracks:
             tr["x"], tr["P"] = F @ tr["x"], F @ tr["P"] @ F.T + Q
-        meas = to_start_frame(det_by_step.get(k, det.iloc[:0]), pose_at(pose, t))
+        found = tables[sensor].get(k)
+        meas = [] if found is None else convert[sensor](found, pose_at(pose, t))
         assigned = {}
         if tracks and meas:
             cost, d2 = cost_matrix(tracks, meas)
@@ -148,20 +176,21 @@ def run(times, pose, det, m_hits = M_HITS, n_scans = N_SCANS, t_delete = T_DELET
             if hit:
                 update(tr, *meas[assigned[i][0]])
                 tr["t_hit"] = t
-            tr["hits"] = (tr["hits"] + [hit])[-n_scans:]
-            tr["confirmed"] |= sum(tr["hits"]) >= m_hits
+            tr["hits"][sensor] = (tr["hits"][sensor] + [hit])[-n_scans:]
+            tr["confirmed"] |= sum(tr["hits"][sensor]) >= m_hits
             tr["d2"] = assigned[i][1] if hit else np.nan
         used = {j for j, _ in assigned.values()}
         for j in set(range(len(meas))) - used:
             x, P = new_track(*meas[j])
-            tracks.append({"id": next_id, "x": x, "P": P, "hits": [True], "t_hit": t,
+            hits = {s: [True] if s == sensor else [] for s in tables}
+            tracks.append({"id": next_id, "x": x, "P": P, "hits": hits, "t_hit": t,
                            "confirmed": m_hits <= 1, "d2": np.nan})
             next_id += 1
-        tracks = [tr for tr in tracks if t - tr["t_hit"] <= t_delete
-                  and (tr["confirmed"] or len(tr["hits"]) < n_scans or sum(tr["hits"]) >= m_hits)]
+        tracks = [tr for tr in tracks if t - tr["t_hit"] <= t_delete and (tr["confirmed"] or any(
+            len(h) < n_scans or sum(h) >= m_hits for h in tr["hits"].values()))]
         for tr in tracks:
             rows.append((t, tr["id"], *tr["x"], *np.sqrt(np.diag(tr["P"])[:2]),
-                         tr["confirmed"], tr["t_hit"] == t, tr["d2"]))
+                         tr["confirmed"], tr["t_hit"] == t, tr["d2"], sensor))
         t_prev = t
     return pd.DataFrame(rows, columns = ["t", "id", "x", "y", "vx", "vy", "sx", "sy",
-                                         "confirmed", "hit", "d2"])
+                                         "confirmed", "hit", "d2", "sensor"])

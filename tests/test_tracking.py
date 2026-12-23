@@ -57,3 +57,22 @@ def test_no_detections_no_tracks():
     times = np.arange(0, 2, DT)
     empty = pd.DataFrame(columns = ["t", "x", "y", "vr", "ux", "uy", "frac_radar8"], dtype = float)
     assert run(times, standing(times), empty).empty
+
+
+def test_lidar_alone_confirms_an_object_the_radar_does_not_see():
+    times, lidar_times = np.arange(0, 6, DT), np.arange(0.02, 6, 0.1)
+    empty = detections([], times[:1]).reindex(columns = ["t", "x", "y", "vr", "ux", "uy", "frac_radar8"])
+    lidar = detections([((3, 1), (0.7, 0.0), 99)], lidar_times, p_detect = 0.9)
+    tracks = run(times, standing(times), empty, lidar_times = lidar_times, lidar_det = lidar)
+    conf = tracks[tracks["confirmed"]]
+    assert conf["id"].nunique() == 1 and set(conf.loc[conf["hit"], "sensor"]) == {"lidar"}
+    np.testing.assert_allclose(conf.iloc[-1][["vx", "vy"]].astype(float), [0.7, 0.0], atol = 0.3)
+
+
+def test_radar_and_lidar_share_one_track():
+    times, lidar_times = np.arange(0, 6, DT), np.arange(0.02, 6, 0.1)
+    objects = [((10, 5), (2.0, -1.0), 99)]
+    tracks = run(times, standing(times), detections(objects, times), lidar_times = lidar_times,
+                 lidar_det = detections(objects, lidar_times, seed = 1))
+    conf = tracks[tracks["confirmed"] & tracks["hit"]]
+    assert conf["id"].nunique() == 1 and set(conf["sensor"]) == {"radar", "lidar"}
