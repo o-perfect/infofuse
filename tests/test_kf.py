@@ -1,11 +1,16 @@
 """EKF on a synthetic drive. Run: python -m pytest"""
+from functools import partial
+
 import numpy as np
 import pandas as pd
 import pytest
 
-from infofuse.kf import ctrv_f, ctrv_jacobian, fit_rigid_2d, rot, run
+from infofuse.kf import Model, ctrv_f, ctrv_jacobian, ctrv_noise, fit_rigid_2d, rot, run
 
 DT = 0.05
+# noise of drive(), and process noise for its 1 m/s^2 start and yaw-rate steps (harsher than the car)
+SIM = {"r_std": {"radar": (0.05, 0.02), "lidar": (0.05, 0.02), "gnss": (0.3, 0.3)},
+       "model": Model(ctrv_f, ctrv_jacobian, partial(ctrv_noise, sigma_a=0.5, sigma_alpha=0.3))}
 
 
 def drive(seed=0, gnss_theta=0.7, gnss_t=(5.0, -3.0), noise=1.0):
@@ -75,7 +80,7 @@ def test_velocity_sensors_follow_the_path(noise, max_err, yaw_err):
     # with noise the error is a heading random walk: 0.1-2.1 m over seeds 0-5 on a ~45 m drive
     t, x, meas = drive(noise=noise)
     for use in (["radar"], ["lidar"], ["radar", "lidar"]):
-        out = run(meas, use=use)
+        out = run(meas, use=use, **SIM)
         assert set(out["sensor"]) == set(use)
         err = np.hypot(*(at(out, t, ["x", "y"]) - x[:, :2]).T)
         assert err.max() < max_err, use
@@ -84,7 +89,7 @@ def test_velocity_sensors_follow_the_path(noise, max_err, yaw_err):
 
 def test_gnss_is_aligned_and_used():
     t, x, meas = drive()
-    out = run(meas)
+    out = run(meas, **SIM)
     assert out.attrs["gnss_theta"] == pytest.approx(0.7, abs=0.1)
     used = out[out["sensor"] == "gnss"]["nis"].notna()
     assert 0 < used.sum() < len(used)                     # the first fixes only align
@@ -97,7 +102,7 @@ def test_gnss_is_aligned_and_used():
 
 def test_gnss_only_runs_in_gnss_frame():
     t, x, meas = drive(gnss_theta=0.0, gnss_t=(0.0, 0.0))
-    out = run(meas, use=["gnss"])
+    out = run(meas, use=["gnss"], **SIM)
     assert out.attrs["frame"] == "gnss" and set(out["sensor"]) == {"gnss"}
     late = t > 22                                          # after the turn has settled
     err = np.hypot(*(at(out, t, ["x", "y"]) - x[:, :2])[late].T)

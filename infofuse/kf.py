@@ -19,6 +19,20 @@ Without radar and lidar there is no start frame: the filter runs in the GNSS fra
 starting at the first fix ALIGN_DIST away from the first one.
 
 Yaw is not wrapped (no yaw measurement), so the total turn can be read directly.
+
+Noise values (all sensors on, lags applied, scripts.fuse_ego):
+- R radar/lidar: std of the filter innovations (radar v 0.024 m/s, w 0.013 rad/s; lidar v 0.057 m/s,
+  w 0.013 rad/s). The reported std_* of radar_ego.csv and lidar_odom.csv are 10-50x smaller.
+- SIGMA_A, SIGMA_ALPHA: grid 0.1-0.5 x 0.05-0.3, chosen so radar and lidar mean NIS are near 2
+  (1.8, 2.3). The trajectory barely depends on them (end yaw within 0.2 deg over the grid).
+- R GNSS 0.3 m: innovation std 0.2-0.3 m. With all sensors GNSS NIS stays ~5 for any Q: GNSS is
+  ~0.45 m behind the filter along the track while driving, ~0 once stopped. The odometry speed is
+  ~2.5 % above the GNSS displacement (data/README.md, GNSS) and the tight radar R on v keeps GNSS
+  from pulling v down (lidar + GNSS: NIS 2.3). Not a time lag: the offset does not change for
+  GNSS lags 0-1.2 s. A speed-scale state would be needed to absorb it.
+- The fixed alignment takes the filter's heading at ~25 s as correct, so GNSS cannot remove the
+  heading drift built up before it (radar turns ~20 % less than lidar, README): the fused yaw
+  ends between the two.
 """
 from typing import NamedTuple
 
@@ -30,11 +44,11 @@ SENSORS = ("radar", "lidar", "gnss")
 ODOMETRY = ("radar", "lidar")       # sensors measuring (v, w)
 
 # === noise ===
-SIGMA_A = 0.5                 # [m/s^2] white acceleration on v
-SIGMA_ALPHA = 0.3             # [rad/s^2] white angular acceleration on w
+SIGMA_A = 0.2                 # [m/s^2] white acceleration on v
+SIGMA_ALPHA = 0.1             # [rad/s^2] white angular acceleration on w
 R_STD = {                     # measurement std per sensor: (v [m/s], w [rad/s]) or (x, y [m])
-    "radar": (0.05, 0.02),
-    "lidar": (0.05, 0.02),
+    "radar": (0.025, 0.012),
+    "lidar": (0.055, 0.012),
     "gnss": (0.3, 0.3),
 }
 P0_STD = (1e-3, 1e-3, 1e-3, 0.1, 0.05)    # start pose defines the frame, car standing
@@ -131,9 +145,10 @@ def run(meas, use=SENSORS, model=CTRV, r_std=R_STD):
     """Filter a time-sorted measurement table (t, sensor, z1, z2), using only the sensors in use.
 
     Radar/lidar rows: z1 = vx, z2 = w. GNSS rows: z1, z2 = local x, y (east, north).
-    Returns one row per measurement: t, sensor, x, y, yaw, v, w, std_*, cov_xy and nis (NaN when the row
-    was not used as an update, e.g. GNSS fixes during the alignment). attrs: frame ('start' or
-    'gnss') and, once aligned, gnss_theta, gnss_t (GNSS -> start frame).
+    Returns one row per measurement: t, sensor, x, y, yaw, v, w, std_*, cov_xy, the innovation
+    (inn1, inn2) and nis (NaN when the row was not used as an update, e.g. GNSS fixes during the
+    alignment). attrs: frame ('start' or 'gnss') and, once aligned, gnss_theta, gnss_t (GNSS ->
+    start frame) and aligned_at.
     """
     use = set(use)
     if not use or not use <= set(SENSORS):
@@ -152,7 +167,7 @@ def run(meas, use=SENSORS, model=CTRV, r_std=R_STD):
     rows = []
     for t, sensor, z1, z2 in meas[["t", "sensor", "z1", "z2"]].iloc[start + 1:].itertuples(index=False):
         x, P = predict(x, P, t - t_prev, model)
-        t_prev, z, nis = t, np.array([z1, z2]), np.nan
+        t_prev, z, inn, nis = t, np.array([z1, z2]), np.full(2, np.nan), np.nan
         if sensor == "gnss" and not aligned:
             to_align.append((t, z1, z2, x[X], x[Y]))
             a = np.array(to_align)
@@ -163,10 +178,10 @@ def run(meas, use=SENSORS, model=CTRV, r_std=R_STD):
         else:
             if sensor == "gnss" and attrs["frame"] == "start":
                 z = rot(attrs["gnss_theta"]) @ z + attrs["gnss_t"]
-            x, P, _, nis = update(x, P, z, H_POS if sensor == "gnss" else H_VEL, R[sensor])
-        rows.append((t, sensor, *x, *np.sqrt(np.diag(P)), P[X, Y], nis))
+            x, P, inn, nis = update(x, P, z, H_POS if sensor == "gnss" else H_VEL, R[sensor])
+        rows.append((t, sensor, *x, *np.sqrt(np.diag(P)), P[X, Y], *inn, nis))
 
     out = pd.DataFrame(rows, columns=["t", "sensor", "x", "y", "yaw", "v", "w",
-                                      "std_x", "std_y", "std_yaw", "std_v", "std_w", "cov_xy", "nis"])
+                                      "std_x", "std_y", "std_yaw", "std_v", "std_w", "cov_xy", "inn1", "inn2", "nis"])
     out.attrs.update(attrs)
     return out
