@@ -18,10 +18,11 @@ Every step (one per radar group or lidar scan, also those without detections):
 2. gate: squared Mahalanobis distance d2 = nu' S^-1 nu < chi2(GATE_PROB), 3 dof radar, 2 lidar;
 3. GNN: one detection per track at most, minimum total cost d2 + log det S
    (scipy linear_sum_assignment); a pair outside the gate cannot be chosen;
-4. update the assigned tracks; a detection left over starts a tentative track;
-5. management: a tentative track is confirmed after M_HITS hits in the last N_SCANS steps of one
-   sensor (counted per sensor: a person seen only by the lidar must not collect radar misses) and
-   dropped if no sensor gets there; any track is deleted after T_DELETE s without a hit.
+4. update the assigned tracks; a detection left over starts a tentative track, but not within
+   BIRTH_GAP of a confirmed one: that is another piece of the same object (the cart is 2.7 m long);
+5. management: a tentative track is confirmed after M_HITS hits in the last T_CONFIRM s, radar and
+   lidar hits counted together, and only once it has moved by MIN_MOVE: a wrong lidar strip on a
+   wall or a parked car stays where it is. Any track is deleted after T_DELETE s without a hit.
 """
 import numpy as np
 import pandas as pd
@@ -37,11 +38,11 @@ SIGMA_LIDAR = 0.3      # [m] lidar position: only the visible side of the object
 GATE_PROB = 0.99       # gate: chi2 quantile, dof = length of z
 INIT_SIGMA_VR = 0.3    # [m/s] new track: speed along the line of sight = vr, this uncertain
 INIT_SIGMA_ACROSS = 3.0  # [m/s] new track: speed across the line of sight = 0, this uncertain (lidar: both axes)
-# Track management, from scripts.radar_tracking (3/5 vs 6/10, 1.5 vs 2.5 s): 6/10 confirms about a
-# third of the short ghost tracks of 3/5 and keeps every scooter whole, but confirms the weak person
-# (seen in ~40 % of the groups) later. 2.5 s bridges the 2 s gaps of a scooter crossing the line of
-# sight (vr ~ 0) and of the cart, 1.5 s splits them.
-M_HITS, N_SCANS = 6, 10  # confirm after M_HITS hits in the last N_SCANS steps (20 Hz: 0.5 s)
+# Track management, chosen on the whole sequence with radar + lidar (scripts.fused_tracking).
+M_HITS, T_CONFIRM = 8, 1.0  # confirm after M_HITS hits in the last T_CONFIRM s (30 steps: 20 radar, 10 lidar)
+MIN_MOVE = 1.0         # [m] and only this far from where the track started
+BIRTH_GAP = 3.0        # [m] no new track this close to a confirmed one
+# 2.5 s bridges the 2 s gaps of a scooter crossing the line of sight (vr ~ 0); 1.5 s splits it.
 T_DELETE = 2.5         # [s] delete a track after this long without a hit
 NO_GATE = 1e6          # cost of a pair outside the gate
 
@@ -93,6 +94,9 @@ def to_start_frame(det, ego_pose):
         H[2, 2:] = u
         R = np.zeros((3, 3))
         R[:2, :2] = Rz @ position_cov(d.x, d.y, d.frac_radar8) @ Rz.T
+        # points spread over the cluster length: the mean can be anywhere on the object (uniform: L^2 / 12)
+        sight = u / np.linalg.norm(u)
+        R[:2, :2] += d.length**2 / 12 * np.outer(sight, sight)
         R[2, 2] = SIGMA_VR**2
         out.append((np.array([*xy, d.vr]), H, R))
     return out
@@ -146,7 +150,7 @@ def by_step(times, det):
     return dict(iter(det.groupby(np.searchsorted(times, det["t"] - 1e-3))))
 
 
-def run(times, pose, det, m_hits = M_HITS, n_scans = N_SCANS, t_delete = T_DELETE,
+def run(times, pose, det, m_hits = M_HITS, t_confirm = T_CONFIRM, t_delete = T_DELETE,
         lidar_times = (), lidar_det = None):
     """Track over all step times (one per radar group). det: radar_detections table, its t on
     the same clock as times. lidar_times, lidar_det: the same for the lidar (optional), already
@@ -176,18 +180,20 @@ def run(times, pose, det, m_hits = M_HITS, n_scans = N_SCANS, t_delete = T_DELET
             if hit:
                 update(tr, *meas[assigned[i][0]])
                 tr["t_hit"] = t
-            tr["hits"][sensor] = (tr["hits"][sensor] + [hit])[-n_scans:]
-            tr["confirmed"] |= sum(tr["hits"][sensor]) >= m_hits
+            tr["hits"] = [h for h in tr["hits"] + [t] * hit if h > t - t_confirm]
+            moved = np.hypot(*(tr["x"][:2] - tr["start"])) >= MIN_MOVE
+            tr["confirmed"] |= bool(len(tr["hits"]) >= m_hits and moved)
             tr["d2"] = assigned[i][1] if hit else np.nan
         used = {j for j, _ in assigned.values()}
         for j in set(range(len(meas))) - used:
             x, P = new_track(*meas[j])
-            hits = {s: [True] if s == sensor else [] for s in tables}
-            tracks.append({"id": next_id, "x": x, "P": P, "hits": hits, "t_hit": t,
-                           "confirmed": m_hits <= 1, "d2": np.nan})
+            if any(tr["confirmed"] and np.hypot(*(tr["x"][:2] - x[:2])) < BIRTH_GAP for tr in tracks):
+                continue
+            tracks.append({"id": next_id, "x": x, "P": P, "start": x[:2], "t_start": t, "hits": [t],
+                           "t_hit": t, "confirmed": False, "d2": np.nan})
             next_id += 1
-        tracks = [tr for tr in tracks if t - tr["t_hit"] <= t_delete and (tr["confirmed"] or any(
-            len(h) < n_scans or sum(h) >= m_hits for h in tr["hits"].values()))]
+        tracks = [tr for tr in tracks if t - tr["t_hit"] <= t_delete and (
+            tr["confirmed"] or t - tr["t_start"] < t_confirm or len(tr["hits"]) >= m_hits)]
         for tr in tracks:
             rows.append((t, tr["id"], *tr["x"], *np.sqrt(np.diag(tr["P"])[:2]),
                          tr["confirmed"], tr["t_hit"] == t, tr["d2"], sensor))

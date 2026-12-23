@@ -20,7 +20,7 @@ data/
     ├── radar_ego_all8.csv              # same with all 8 radars (scripts.radar_ablation)
     ├── radar_detections.csv            # moving objects per radar group (scripts.radar_moving)
     ├── radar_tracks.csv                # radar tracks, GNN + KF (scripts.radar_tracking)
-    ├── radar_tracking_compare.csv      # track confirmation M/N and deletion time compared
+    ├── radar_tracking_compare.csv      # track confirmation and deletion time compared
     ├── radar_ablation.csv              # radar1-8 vs radar1-7 vs lidar, summary table
     ├── kf_<sensors>[_nolag].csv        # EKF track per sensor set (scripts.fuse_ego), columns: infofuse.kf.run
     └── figures/                        # check plots from scripts/

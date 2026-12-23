@@ -3,7 +3,7 @@
 Run: python -m scripts.radar_tracking
 Needs derived/radar_ego.csv (scripts.radar_ego) and derived/radar_detections.csv
 (scripts.radar_moving). Steps through all radar groups, also those without detections.
-Compares track confirmation M/N and deletion time, saves derived/radar_tracking_compare.csv,
+Compares track confirmation (hits in a time window) and deletion time, saves derived/radar_tracking_compare.csv,
 the tracks of the default setting (infofuse.tracking constants) in derived/radar_tracks.csv
 and derived/figures/radar_tracking.png.
 """
@@ -12,10 +12,10 @@ import numpy as np
 import pandas as pd
 
 from infofuse.paths import DATA, FIGURES
-from infofuse.tracking import M_HITS, N_SCANS, T_DELETE, integrate_ego, pose_at, run
+from infofuse.tracking import M_HITS, T_CONFIRM, T_DELETE, integrate_ego, pose_at, run
 
 DERIVED = DATA / "derived"
-SETTINGS = [(3, 5, 1.5), (3, 5, 2.5), (6, 10, 1.5), (6, 10, 2.5)]   # (M, N, deletion time)
+SETTINGS = [(6, 0.5, 1.5), (6, 0.5, 2.5), (8, 1.0, 1.5), (8, 1.0, 2.5)]   # (hits, in seconds, deletion time)
 LONG = 5.0          # [s] confirmed for at least this long: "long" track, used for the NIS
 SHORT = 2.0         # [s] confirmed tracks shorter than this are probably ghosts
 COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -41,7 +41,7 @@ def compare_row(tracks, setting):
     span = summary(tracks)
     long_ids = span.index[span["duration"] >= LONG]
     nis = tracks.loc[tracks["id"].isin(long_ids) & tracks["confirmed"] & tracks["hit"], "d2"].dropna()
-    return {"M": setting[0], "N": setting[1], "t_delete_s": setting[2],
+    return {"M": setting[0], "t_confirm_s": setting[1], "t_delete_s": setting[2],
             "tracks_started": tracks["id"].nunique(), "confirmed": len(span),
             "confirmed_long": len(long_ids), "confirmed_short": int((span["duration"] < SHORT).sum()),
             "long_median_s": span.loc[long_ids, "duration"].median(),
@@ -61,11 +61,11 @@ table = pd.DataFrame(rows)
 table.to_csv(DERIVED / "radar_tracking_compare.csv", index = False, float_format = "%.3f")
 print(table.round(2).to_string(index = False))
 
-default = (M_HITS, N_SCANS, T_DELETE)
+default = (M_HITS, T_CONFIRM, T_DELETE)
 tracks = runs[default] if default in runs else run(times, pose, det)
 tracks.to_csv(DERIVED / "radar_tracks.csv", index = False, float_format = "%.4f")
 span = summary(tracks).sort_values("duration", ascending = False)
-print(f"default M/N {M_HITS}/{N_SCANS}, delete {T_DELETE} s; longest confirmed tracks:")
+print(f"default {M_HITS} hits in {T_CONFIRM} s, delete {T_DELETE} s; longest confirmed tracks:")
 print(span.head(10).round(1).to_string())
 
 # === figure: default setting ===
@@ -87,7 +87,7 @@ for k in span.index:
 ax[1].plot(pose["x"], pose["y"], color = "#191919", lw = 2.5, label = "our car (radar pose)")
 ax[0].set_xlabel("time (s)")
 ax[0].set_ylabel("distance from the car (m)")
-ax[0].set_title(f"Confirmed radar tracks, M/N {M_HITS}/{N_SCANS}, delete after {T_DELETE} s", loc = "left")
+ax[0].set_title(f"Confirmed radar tracks, {M_HITS} hits in {T_CONFIRM} s, delete after {T_DELETE} s", loc = "left")
 ax[0].legend(frameon = False, fontsize = 8, loc = "upper right")
 ax[1].set_aspect("equal")
 ax[1].set_xlabel("x (m, start frame)")
