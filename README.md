@@ -38,7 +38,7 @@ Not in git. See `data/README.md` for folder layout.
 - [x] Moving radar points = points that don't fit ego-velocity
 - [ ] Moving lidar points (e.g. remove static background using ego-motion)
 - [x] Cluster moving points (DBSCAN) (radar done, lidar open)
-- [ ] Track with GNN + Kalman filter, radar only
+- [x] Track with GNN + Kalman filter, radar only
 - [ ] Add lidar measurements
 - [ ] IMM (constant velocity + coordinated turn) for turning scooters
 - [ ] Optional: JPDA, compare with GNN
