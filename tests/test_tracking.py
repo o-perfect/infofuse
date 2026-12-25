@@ -1,0 +1,59 @@
+"""Radar tracker checks on synthetic data. Run: python -m pytest"""
+import numpy as np
+import pandas as pd
+
+from infofuse.tracking import integrate_ego, run
+
+DT = 0.05
+
+
+def test_integrate_ego_full_circle_returns_to_start():
+    t = np.linspace(0, 2 * np.pi / 0.5, 12001)
+    ego = pd.DataFrame({"t": t, "vx": 1.0, "vy": 0.0, "w": 0.5})
+    pose = integrate_ego(ego).iloc[-1]
+    np.testing.assert_allclose([pose["x"], pose["y"], pose["yaw"]], [0, 0, 2 * np.pi], atol = 1e-4)
+    mid = integrate_ego(ego[t <= np.pi / 0.5]).iloc[-1]          # half circle: 2 r = 4 m to the left
+    np.testing.assert_allclose([mid["x"], mid["y"]], [0, 4], atol = 1e-3)
+
+
+def detections(objects, times, p_detect = 0.6, seed = 0):
+    """Detection table for objects = [(start xy, velocity, t_end)], car standing at the origin."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for t in times:
+        for xy0, v, t_end in objects:
+            if t > t_end or rng.random() > p_detect:
+                continue
+            xy = np.add(xy0, np.multiply(v, t)) + rng.normal(0, 0.1, 2)
+            u = xy / np.linalg.norm(xy)
+            rows.append({"t": t, "x": xy[0], "y": xy[1], "vr": u @ v + rng.normal(0, 0.05),
+                         "ux": u[0], "uy": u[1], "frac_radar8": 0.0})
+    return pd.DataFrame(rows)
+
+
+def standing(times):
+    return pd.DataFrame({"t": times, "x": 0.0, "y": 0.0, "yaw": 0.0})
+
+
+def test_two_objects_give_two_confirmed_tracks_with_their_velocity():
+    times = np.arange(0, 10, DT)
+    objects = [((10, 5), (2.0, -1.0), 99), ((-8, -6), (-1.0, 0.5), 99)]
+    tracks = run(times, standing(times), detections(objects, times))
+    conf = tracks[tracks["confirmed"]]
+    assert conf["id"].nunique() == 2
+    last = conf[conf["t"] == times[-1]].sort_values("x")
+    np.testing.assert_allclose(last[["vx", "vy"]], [[-1.0, 0.5], [2.0, -1.0]], atol = 0.2)
+
+
+def test_track_is_deleted_after_t_delete_without_hits():
+    times = np.arange(0, 10, DT)
+    det = detections([((10, 5), (1.0, 0.0), 4.0)], times, p_detect = 1.0)
+    tracks = run(times, standing(times), det, t_delete = 2.5)
+    assert tracks["id"].nunique() == 1
+    assert 6.4 <= tracks["t"].max() <= 6.6
+
+
+def test_no_detections_no_tracks():
+    times = np.arange(0, 2, DT)
+    empty = pd.DataFrame(columns = ["t", "x", "y", "vr", "ux", "uy", "frac_radar8"], dtype = float)
+    assert run(times, standing(times), empty).empty

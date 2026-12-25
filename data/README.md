@@ -19,6 +19,8 @@ data/
     ├── radar_ego.csv                   # radar ego-velocity per radar group, radar1-7 (scripts.radar_ego)
     ├── radar_ego_all8.csv              # same with all 8 radars (scripts.radar_ablation)
     ├── radar_detections.csv            # moving objects per radar group (scripts.radar_moving)
+    ├── radar_tracks.csv                # radar tracks, GNN + KF (scripts.radar_tracking)
+    ├── radar_tracking_compare.csv      # track confirmation M/N and deletion time compared
     ├── radar_ablation.csv              # radar1-8 vs radar1-7 vs lidar, summary table
     ├── kf_<sensors>[_nolag].csv        # EKF track per sensor set (scripts.fuse_ego), columns: infofuse.kf.run
     └── figures/                        # check plots from scripts/
@@ -92,6 +94,7 @@ python -m scripts.check_radar [group_no]   # top view, all 8 radars -> derived/f
 python -m scripts.radar_ego [--force]      # ego-velocity + GNSS check -> derived/radar_ego.csv, figures/radar_ego.png
 python -m scripts.radar_ablation [--force] # radar1-8 vs radar1-7 -> derived/radar_ablation.csv, figures/radar_ablation.png
 python -m scripts.radar_moving             # moving objects -> derived/radar_detections.csv, figures/radar_moving.png
+python -m scripts.radar_tracking           # GNN + KF tracks -> derived/radar_tracks.csv, figures/radar_tracking.png
 ```
 
 Ego-velocity uses radar1-7 (`infofuse.ego_velocity.EGO_RADARS`): the x of radar8 in `calibration.json`
@@ -107,6 +110,11 @@ All 1355 radar1 scans have a scan of every other radar within 25 ms (`sync.group
 `t x y vr ux uy n_pts length width rcs frac_radar8`. `vr` = radial speed over ground (away +), `ux uy` = direction
 radar -> object, so `vr = ux * v_x + uy * v_y` for an object velocity over ground in vehicle axes.
 `frac_radar8` = share of the cluster's points from radar8, for the position covariance (`infofuse.moving.position_cov`).
+
+`radar_tracks.csv`: one row per track and radar group, start frame of the radar ego pose (`infofuse.tracking.integrate_ego`):
+`t id x y vx vy sx sy confirmed hit d2`. `sx sy` = position std, `hit` = updated by a detection in this group,
+`d2` = its squared Mahalanobis distance (the NIS, 3 dof). The NIS of the long confirmed tracks is ~0.6, below 3
+on purpose: the measurement covariance holds the constant radar pose errors (`infofuse.moving.position_cov`).
 
 ## GNSS
 
