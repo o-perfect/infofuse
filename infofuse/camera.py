@@ -25,8 +25,8 @@ class Camera(NamedTuple):
     size: tuple         # (width, height) [px]
 
 
-def load_camera(name = "Cam60FrontRight", size = (1920, 1080), path = CALIBRATION):
-    with open(path, encoding = "utf-8") as f:
+def load_camera(name="Cam60FrontRight", size=(1920, 1080), path=CALIBRATION):
+    with open(path, encoding="utf-8") as f:
         intrinsic = next(c for c in json.load(f)["camera"] if c["name"] == name)["intrinsic_param"]
     if intrinsic["camera_model"] != "opencv_pinhole":
         raise ValueError(f"{name}: only pinhole cameras (the 60 deg ones)")

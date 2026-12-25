@@ -6,7 +6,7 @@ import numpy as np
 from infofuse.camera import box_corners, load_camera, project
 
 
-def camera(tmp_path, dist = (0, 0, 0, 0)):
+def camera(tmp_path, dist=(0, 0, 0, 0)):
     """Camera at x = 2, z = 0.5 looking along vehicle x: camera x = -y, camera y = -z."""
     rotvec = np.array([-1.0, 1.0, -1.0]) * 2 * np.pi / 3 / np.sqrt(3)
     entry = {"name": "Cam", "extrinsic_param": {"rotation": rotvec.tolist(), "translation": [2.0, 0.0, 0.5]},
@@ -20,7 +20,7 @@ def camera(tmp_path, dist = (0, 0, 0, 0)):
 
 def test_point_on_the_axis_and_to_the_left(tmp_path):
     uv = project([[12, 0, 0.5], [12, 1, 0.5], [12, 0, 1.5]], camera(tmp_path))
-    np.testing.assert_allclose(uv, [[960, 540], [960 - 190, 540], [960, 540 - 190]], atol = 1e-6)
+    np.testing.assert_allclose(uv, [[960, 540], [960 - 190, 540], [960, 540 - 190]], atol=1e-6)
 
 
 def test_points_behind_or_far_off_axis_are_nan(tmp_path):
@@ -35,5 +35,5 @@ def test_barrel_distortion_pulls_points_to_the_centre(tmp_path):
 
 def test_box_corners():
     box = box_corners(10, 2, np.pi / 2, 3.0, 1.0, -0.3, 1.4)
-    np.testing.assert_allclose(np.ptp(box, axis = 0), [1.0, 3.0, 1.7])
-    np.testing.assert_allclose(box.mean(axis = 0), [10, 2, 0.55])
+    np.testing.assert_allclose(np.ptp(box, axis=0), [1.0, 3.0, 1.7])
+    np.testing.assert_allclose(box.mean(axis=0), [10, 2, 0.55])

@@ -1,16 +1,9 @@
 """Video: tracked objects as 3D boxes on the camera image, next to the view from above.
 
-Run: python -m scripts.track_video [--frames FOLDER] [--from T] [--to T]
-FOLDER: camera frames as .jpg, file name = Unix time in microseconds, "_60fr" after it is fine (default data/cameras/60fr_jpg).
-Needs derived/tracks_radar+lidar.csv (scripts.fused_tracking), derived/kf_radar+lidar+gnss.csv
-(scripts.fuse_ego), radar_detections.csv and lidar_detections.csv.
-Saves derived/figures/track_video.mp4.
-
-The camera is only used to look at the tracks. Boxes are made from the track: centre = track position,
-heading = track velocity, length = typical size of the lidar clusters on the track, fixed height.
-Known: boxes fed by the radar are ~1.4 deg too far left (radar mounting yaw, not corrected).
-A track without detections stays in the video, moved by the prediction only, until its last detection:
-the stretches longer than GAP are printed at the end, to comment on them.
+Run: python -m scripts.track_video [--frames FOLDER] [--from T] [--to T]    (.jpg frames, name = Unix time in us)
+Needs tracks_radar+lidar.csv, kf_radar+lidar+gnss.csv, radar_detections.csv, lidar_detections.csv.
+Saves figures/track_video.mp4, prints the stretches longer than GAP drawn from the prediction only.
+Box: centre = track position, heading = track velocity, length = lidar clusters on the track, fixed height.
 """
 import argparse
 import os
@@ -21,11 +14,11 @@ import numpy as np
 import pandas as pd
 
 from infofuse.camera import box_corners, load_camera, project
-from infofuse.paths import DATA, FIGURES
-from infofuse.tracking import pose_at, rot
-from sync import build_index
+from infofuse.geometry import from_world, pose_at
+from infofuse.paths import DATA, DERIVED, FIGURES, LIDAR_DET, RADAR_DET
+from infofuse.plotting import PALETTE
+from infofuse.sync import build_index
 
-DERIVED = DATA / "derived"
 CAMERA_LAG = 0.0               # [s] subtracted from the camera times, never measured
 HEIGHT = 720                   # [px] of the video; the view from above is a square of this side
 VIEW = 40.0                    # [m] from bottom to top of the view from above
@@ -37,7 +30,6 @@ BOX_WIDTH = 0.8                # [m]
 BOX_LENGTH = (0.8, 3.0)        # [m] limits; the first one if the lidar never saw the object
 GAP = 0.5                      # [s] without detections, only for the printed list: nothing is hidden
 MATCH = 1.5                    # [m] lidar cluster to track, for the box length
-COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 RADAR_COLOR, LIDAR_COLOR, GREY, DARK = (0, 165, 242), (224, 125, 37), (205, 205, 205), (40, 40, 40)   # BGR
 EDGES = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)]
 
@@ -46,16 +38,11 @@ def bgr(color):
     return tuple(int(color[i:i + 2], 16) for i in (5, 3, 1))
 
 
-def text(image, label, at, color, scale = 0.55):
+def text(image, label, at, color, scale=0.55):
     """Text with a white outline, readable on any background."""
     at = (int(at[0]), int(at[1]))
     cv2.putText(image, label, at, cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), 4, cv2.LINE_AA)
     cv2.putText(image, label, at, cv2.FONT_HERSHEY_SIMPLEX, scale, color, 1, cv2.LINE_AA)
-
-
-def to_vehicle(xy, pose):
-    """Start frame -> vehicle frame at pose (x, y, yaw)."""
-    return (np.asarray(xy, float) - pose[:2]) @ rot(pose[2])
 
 
 def load_tracks():
@@ -71,9 +58,9 @@ def track_length(track, lidar, pose):
     sizes = []
     for h in track[track["hit"] & (track["sensor"] == "lidar")].itertuples():
         near = lidar[np.abs(lidar["t"] - h.t) < 1e-3]
-        x, y = to_vehicle([h.x, h.y], np.array(pose_at(pose, h.t)))
+        x, y = from_world(pose_at(pose, h.t), h.x, h.y)
         near = near[np.hypot(near["x"] - x, near["y"] - y) < MATCH]
-        sizes += list(near[["length", "width"]].max(axis = 1))
+        sizes += list(near[["length", "width"]].max(axis=1))
     return float(np.clip(np.median(sizes), *BOX_LENGTH)) if sizes else BOX_LENGTH[0]
 
 
@@ -101,7 +88,7 @@ def gaps(tracks):
     for k, track in tracks.items():
         hits = track["t"][track["hit"]].to_numpy()
         rows += [(k, a, b, b - a) for a, b in zip(hits[:-1], hits[1:]) if b - a > GAP]
-    return pd.DataFrame(rows, columns = ["id", "start", "end", "seconds"]).sort_values("start")
+    return pd.DataFrame(rows, columns=["id", "start", "end", "seconds"]).sort_values("start")
 
 
 def read_image(path):
@@ -137,27 +124,27 @@ def draw_background(radar, lidar):
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--frames", type = Path, default = DATA / "cameras" / "60fr_jpg")
-parser.add_argument("--from", dest = "start", type = float, default = 0.0)
-parser.add_argument("--to", dest = "end", type = float, default = np.inf)
+parser.add_argument("--frames", type=Path, default=DATA / "cameras" / "60fr_jpg")
+parser.add_argument("--from", dest="start", type=float, default=0.0)
+parser.add_argument("--to", dest="end", type=float, default=np.inf)
 args = parser.parse_args()
 
 t0_ns = int(build_index(DATA)["t_ns"].iloc[0])
-frames = sorted(args.frames.glob("*.jpg"), key = frame_time_us)
+frames = sorted(args.frames.glob("*.jpg"), key=frame_time_us)
 frame_t = np.array([(frame_time_us(f) * 1000 - t0_ns) / 1e9 for f in frames]) - CAMERA_LAG
 frames = [(f, t) for f, t in zip(frames, frame_t) if args.start <= t <= args.end]
 if len(frames) < 2:
     raise SystemExit(f"no camera frames in {args.frames} between {args.start} and {args.end} s")
-pose = pd.read_csv(DERIVED / "kf_radar+lidar+gnss.csv")[["t", "x", "y", "yaw"]].drop_duplicates("t", keep = "last")
-radar, lidar = (pd.read_csv(DERIVED / f"{s}_detections.csv") for s in ("radar", "lidar"))
+pose = pd.read_csv(DERIVED / "kf_radar+lidar+gnss.csv")[["t", "x", "y", "yaw"]].drop_duplicates("t", keep="last")
+radar, lidar = pd.read_csv(RADAR_DET), pd.read_csv(LIDAR_DET)
 tracks = load_tracks()
 length = {k: track_length(g, lidar, pose) for k, g in tracks.items()}
-by_length = sorted(tracks, key = lambda k: len(tracks[k]), reverse = True)
-colors = {k: bgr(COLORS[n % len(COLORS)]) for n, k in enumerate(by_length)}
+by_length = sorted(tracks, key=lambda k: len(tracks[k]), reverse=True)
+colors = {k: bgr(PALETTE[n % len(PALETTE)]) for n, k in enumerate(by_length)}
 
 h, w = read_image(frames[0][0]).shape[:2]
-cam = load_camera(size = (HEIGHT * w // h, HEIGHT))
-FIGURES.mkdir(parents = True, exist_ok = True)
+cam = load_camera(size=(HEIGHT * w // h, HEIGHT))
+FIGURES.mkdir(parents=True, exist_ok=True)
 out = FIGURES / "track_video.mp4"
 # relative path: no accents from the folders above the repo
 video = cv2.VideoWriter(os.path.relpath(out), cv2.VideoWriter_fourcc(*"mp4v"), FPS, (cam.size[0] + HEIGHT, HEIGHT))
@@ -165,18 +152,18 @@ if not video.isOpened():
     raise SystemExit(f"cannot write {out}")
 written = 0
 for n, (path, t) in enumerate(frames):
-    image = cv2.resize(read_image(path), cam.size, interpolation = cv2.INTER_AREA)
-    car = np.array(pose_at(pose, t))
+    image = cv2.resize(read_image(path), cam.size, interpolation=cv2.INTER_AREA)
+    car = pose_at(pose, t)
     top = draw_background(radar[np.abs(radar["t"] - t) < 0.03], lidar[np.abs(lidar["t"] - t) < 0.06])
     for k, track in tracks.items():
         state = state_at(track, t)
         if state is None:
             continue
-        xy, velocity = to_vehicle(state[:2], car), state[2:] @ rot(car[2])
+        xy, velocity = from_world(car, *state[:2]), from_world((0, 0, car[2]), *state[2:])
         label = f"#{k}  {np.hypot(*velocity):.1f} m/s"
         draw_box(image, cam, xy, velocity, length[k], colors[k], label)
-        trail = track[(track["t"] > t - TRAIL) & (track["t"] <= t)][["x", "y"]].to_numpy()
-        points = np.array([pixel(p) for p in to_vehicle(trail, car)] + [pixel(xy)], np.int32)
+        trail = track[(track["t"] > t - TRAIL) & (track["t"] <= t)]
+        points = np.array([pixel(p) for p in zip(*from_world(car, trail["x"], trail["y"]))] + [pixel(xy)], np.int32)
         cv2.polylines(top, [points], False, colors[k], 2, cv2.LINE_AA)
         cv2.circle(top, pixel(xy), 9, colors[k], 2, cv2.LINE_AA)
         text(top, label, (pixel(xy)[0] + 13, pixel(xy)[1] + 5), colors[k], 0.45)
@@ -186,7 +173,7 @@ for n, (path, t) in enumerate(frames):
         video.write(np.hstack([image, top]))
         written += 1
     if n % 200 == 0:
-        print(f"  frame {n} / {len(frames)}", flush = True)
+        print(f"  frame {n} / {len(frames)}", flush=True)
 video.release()
 print(f"{len(frames)} camera frames, {written / FPS:.1f} s, saved {out}")
-print(f"drawn without detections for more than {GAP} s:\n{gaps(tracks).round(1).to_string(index = False)}")
+print(f"drawn without detections for more than {GAP} s:\n{gaps(tracks).round(1).to_string(index=False)}")
