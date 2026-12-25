@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from infofuse.kf import ODOMETRY, SENSORS, fit_rigid_2d, run
-from infofuse.kf_inputs import load_measurements
+from infofuse.kf_inputs import lidar_time, load_measurements
 from infofuse.geometry import integrate_ego, to_world
 from infofuse.paths import DERIVED, LIDAR_ODOM, RADAR_EGO
 from infofuse.plotting import save, style
@@ -85,17 +85,14 @@ ax.set_ylabel("y [m]")
 ax.set_title(f"trajectory, 2-sigma ellipses every {ELLIPSE_EVERY:.0f} s")
 ax.legend(loc="best")
 
-panels = (("v", "vx", 1, "v [m/s]"), ("w", "w", np.rad2deg(1), "w [deg/s]"), ("yaw", "yaw", np.rad2deg(1), "yaw [deg]"))
-for i, (col, raw, scale, label) in enumerate(panels):
+velocity = {s: meas[meas["sensor"] == s].rename(columns={"z1": "v", "z2": "w"}) for s in ODOMETRY}
+dead_reckoning = {"radar": radar_pose, "lidar": lidar.assign(t=lidar_time(lidar, lags))}
+panels = (("v", 1, "v [m/s]"), ("w", np.rad2deg(1), "w [deg/s]"), ("yaw", np.rad2deg(1), "yaw [deg]"))
+for i, (col, scale, label) in enumerate(panels):
     a = fig.add_subplot(len(panels), 2, 2 * i + 2)
     for s in ODOMETRY:
-        m = meas[meas["sensor"] == s]
-        if col == "yaw":
-            m = pd.DataFrame({"t": lidar["t_mid" if "t_mid" in lidar else "t"], raw: lidar["yaw"]}) if s == "lidar" \
-                else radar_pose
-        else:
-            m = m.rename(columns={"z1": "vx", "z2": "w"})
-        a.plot(m["t"], scale * m[raw], color=COLORS[s], lw=0.8, alpha=0.7, label=s if col != "yaw" else f"{s} dead reckoning")
+        m, name = (dead_reckoning[s], f"{s} dead reckoning") if col == "yaw" else (velocity[s], s)
+        a.plot(m["t"], scale * m[col], color=COLORS[s], lw=0.8, alpha=0.7, label=name)
     a.plot(out["t"], scale * out[col], color=COLORS["kf"], lw=1.2, label="KF")
     a.set_ylabel(label)
     style(a)

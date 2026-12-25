@@ -17,6 +17,12 @@ LAG = {"radar": 0.0, "lidar": 0.14, "gnss": 0.36}    # [s] subtracted from the s
 COLUMNS = ["t", "sensor", "z1", "z2"]
 
 
+def lidar_time(odom, lags=True):
+    """Time the lidar ICP velocities refer to (t_mid, else t), on the radar clock if lags."""
+    t = odom["t_mid"].fillna(odom["t"]) if "t_mid" in odom else odom["t"]
+    return t - LAG["lidar"] if lags else t
+
+
 def velocity_rows(df, sensor, t_col="t"):
     """Rows (t, sensor, vx, w) from an ego-velocity table, failed fits dropped."""
     df = df.dropna(subset=[t_col, "vx", "w"])

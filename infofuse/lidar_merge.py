@@ -84,11 +84,15 @@ def fit_ground(points, n_iter = 100, seed = 0):
     return np.linalg.lstsq(A[best], z[best], rcond = None)[0]
 
 
+def height(points, plane):
+    """Height of each point above the plane z = a x + b y + c."""
+    return points[:, Z] - points[:, :2] @ plane[:2] - plane[2]
+
+
 def remove_ground(points, margin = GROUND_MARGIN, plane = None):
     """Drop points lower than margin above the ground plane. Returns (points, plane)."""
     plane = fit_ground(points) if plane is None else plane
-    height = points[:, Z] - points[:, :2] @ plane[:2] - plane[2]
-    return points[height > margin], plane
+    return points[height(points, plane) > margin], plane
 
 
 def voxel_downsample(points, voxel = VOXEL):

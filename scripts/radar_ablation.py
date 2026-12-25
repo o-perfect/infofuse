@@ -17,6 +17,7 @@ import pandas as pd
 from scipy.integrate import cumulative_trapezoid
 
 from infofuse.ego_velocity import EGO_RADARS, estimate_all
+from infofuse.kf_inputs import lidar_time
 from infofuse.paths import DERIVED, LIDAR_ODOM, RADAR_EGO, cached_csv
 from infofuse.plotting import INK, INK_2, PALETTE, save, style
 from infofuse.radar import RADAR_NAMES, radar_extrinsics
@@ -24,7 +25,6 @@ from infofuse.sync import build_index, group_radar
 
 TURN = (4.0, 20.0)          # [s]
 STILL = (0.3, 3.0)          # [s] vehicle standing
-LIDAR_TO_RADAR = -0.14      # [s] add to lidar times (README, known data issues)
 CONFIGS = {"A) radar1-8": (tuple(sorted(RADAR_NAMES)), DERIVED / "radar_ego_all8.csv"),
            "B) radar1-7": (EGO_RADARS, RADAR_EGO)}
 COLORS = dict(zip(("A) radar1-8", "B) radar1-7", "lidar ICP"), PALETTE))
@@ -50,8 +50,7 @@ def metrics(ego, lidar):
 
 
 odom = pd.read_csv(LIDAR_ODOM).dropna(subset = ["w"])
-t_lidar = odom["t_mid"] if "t_mid" in odom else odom["t"]
-lidar = pd.DataFrame({"t": t_lidar + LIDAR_TO_RADAR, "w": odom["w"], "dyaw": odom["dyaw"]})
+lidar = pd.DataFrame({"t": lidar_time(odom), "w": odom["w"], "dyaw": odom["dyaw"]})
 
 groups, extr = group_radar(build_index()), radar_extrinsics()
 runs = {name: cached_csv(path, lambda: estimate_all(groups, extr, radars=radars), "--force" in sys.argv)

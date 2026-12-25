@@ -14,24 +14,15 @@ import pandas as pd
 from infofuse.paths import DERIVED, RADAR_DET, RADAR_EGO
 from infofuse.geometry import integrate_ego, pose_at, to_world
 from infofuse.plotting import INK, MUTED, PALETTE, save, style
-from infofuse.tracking import M_HITS, T_CONFIRM, T_DELETE, run
+from infofuse.tracking import M_HITS, T_CONFIRM, T_DELETE, run, track_spans
 
 SETTINGS = [(6, 0.5, 1.5), (6, 0.5, 2.5), (8, 1.0, 1.5), (8, 1.0, 2.5)]   # (hits, in seconds, deletion time)
 LONG = 5.0          # [s] confirmed for at least this long: "long" track, used for the NIS
 SHORT = 2.0         # [s] confirmed tracks shorter than this are probably ghosts
 
 
-def summary(tracks):
-    """Per confirmed track: confirmation time, last hit and duration in between (not the coasting
-    before deletion, so the deletion time does not lengthen every track)."""
-    conf = tracks[tracks["confirmed"] & tracks["hit"]]
-    span = conf.groupby("id")["t"].agg(["min", "max"])
-    span["duration"] = span["max"] - span["min"]
-    return span
-
-
 def compare_row(tracks, setting):
-    span = summary(tracks)
+    span = track_spans(tracks)
     long_ids = span.index[span["duration"] >= LONG]
     nis = tracks.loc[tracks["id"].isin(long_ids) & tracks["confirmed"] & tracks["hit"], "d2"].dropna()
     return {"M": setting[0], "t_confirm_s": setting[1], "t_delete_s": setting[2],
@@ -57,7 +48,7 @@ print(table.round(2).to_string(index = False))
 default = (M_HITS, T_CONFIRM, T_DELETE)
 tracks = runs[default] if default in runs else run(times, pose, det)
 tracks.to_csv(DERIVED / "radar_tracks.csv", index = False, float_format = "%.4f")
-span = summary(tracks).sort_values("duration", ascending = False)
+span = track_spans(tracks)
 print(f"default {M_HITS} hits in {T_CONFIRM} s, delete {T_DELETE} s; longest confirmed tracks:")
 print(span.head(10).round(1).to_string())
 

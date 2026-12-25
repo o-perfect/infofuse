@@ -48,20 +48,16 @@ def run(groups):
         fits.append(fit)
         if k % 100 == 0:
             print(f"  scan {k} / {len(groups) - 1}", flush = True)
-    steps = np.array([f["motion"] for f in fits])
-    t_scan = np.array(t_scan)
+    steps, t_scan = np.array([f["motion"] for f in fits]), np.array(t_scan)
     std = np.array([np.sqrt(np.diag(f["cov"])) for f in fits]) / np.diff(t_scan)[:, None]
-    # first row = start pose, no motion measured yet
-    values = np.hstack([steps, velocities(steps, t_scan), [[f[c] for c in ("rmse", "n_corr", "inlier_ratio")] for f in fits],
-                        std, [[f["min_eig"]] for f in fits]])
-    values = np.vstack([np.full(values.shape[1], np.nan), values])
-    names = "dx dy dyaw vx vy w rmse n_corr inlier_ratio std_vx std_vy std_w min_eig".split()
-    odom = pd.DataFrame(values, columns = names)
-    odom.insert(0, "t", t)
-    odom.insert(1, "t_mid", np.append(np.nan, 0.5 * (t_scan[1:] + t_scan[:-1])))
-    odom[["x", "y", "yaw"]] = integrate(steps)
-    order = "t t_mid dx dy dyaw vx vy w x y yaw rmse n_corr inlier_ratio std_vx std_vy std_w min_eig".split()
-    return odom[order], pd.DataFrame(residuals)
+    first = lambda v: np.append(np.nan, v)    # first row = start pose, no motion measured yet
+    columns = lambda names, values: {c: first(v) for c, v in zip(names.split(), np.asarray(values).T)}
+    odom = pd.DataFrame({"t": t, "t_mid": first(0.5 * (t_scan[1:] + t_scan[:-1])),
+                         **columns("dx dy dyaw", steps), **columns("vx vy w", velocities(steps, t_scan)),
+                         **dict(zip(("x", "y", "yaw"), integrate(steps).T)),
+                         **{c: first([f[c] for f in fits]) for c in ("rmse", "n_corr", "inlier_ratio")},
+                         **columns("std_vx std_vy std_w", std), "min_eig": first([f["min_eig"] for f in fits])})
+    return odom, pd.DataFrame(residuals)
 
 
 def compute():

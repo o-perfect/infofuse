@@ -127,6 +127,14 @@ def by_step(times, det):
     return dict(iter(det.groupby(np.searchsorted(times, det["t"] - 1e-3))))
 
 
+def track_spans(tracks):
+    """Per confirmed track (index id): first and last confirmed hit (min, max) and duration, longest first.
+    Coasting before deletion is not counted, so the deletion time does not lengthen every track."""
+    span = tracks[tracks["confirmed"] & tracks["hit"]].groupby("id")["t"].agg(["min", "max"])
+    span["duration"] = span["max"] - span["min"]
+    return span.sort_values("duration", ascending = False)
+
+
 def run(times, pose, det, m_hits = M_HITS, t_confirm = T_CONFIRM, t_delete = T_DELETE,
         lidar_times = (), lidar_det = None):
     """Track over all step times (one per radar group). det: radar_detections table, its t on

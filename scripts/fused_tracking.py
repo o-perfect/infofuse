@@ -16,7 +16,7 @@ import pandas as pd
 from infofuse.paths import DERIVED, LIDAR_DET, LIDAR_STEPS, RADAR_DET, RADAR_EGO
 from infofuse.geometry import integrate_ego, pose_at
 from infofuse.plotting import PALETTE, save, style
-from infofuse.tracking import run
+from infofuse.tracking import run, track_spans
 
 LONG, SHORT = 5.0, 2.0      # [s] long tracks; confirmed tracks shorter than SHORT are probably ghosts
 
@@ -41,9 +41,7 @@ fig, axes = plt.subplots(1, 3, figsize = (20, 7), sharex = True, sharey = True)
 for ax, (name, tracks) in zip(axes, runs.items()):
     tracks.to_csv(DERIVED / f"tracks_{name}.csv", index = False, float_format = "%.4f")
     hits = tracks[tracks["confirmed"] & tracks["hit"]]
-    span = hits.groupby("id")["t"].agg(["min", "max"])
-    span["duration"] = span["max"] - span["min"]
-    span = span.sort_values("duration", ascending = False)
+    span = track_spans(tracks)
     long_hits = hits[hits["id"].isin(span.index[span["duration"] >= LONG])]
     nis = {s: g["d2"].mean() for s, g in long_hits.groupby("sensor")}
     rows.append({"sensors": name, "confirmed": len(span), "long": int((span["duration"] >= LONG).sum()),

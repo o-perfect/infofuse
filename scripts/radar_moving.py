@@ -10,20 +10,19 @@ import numpy as np
 import pandas as pd
 
 from infofuse.geometry import to_world
+from infofuse.kf_inputs import lidar_time
 from infofuse.moving import detect
 from infofuse.paths import LIDAR_ODOM, RADAR_DET, RADAR_EGO
 from infofuse.plotting import INK, save, style
 from infofuse.radar import load_radar_group, radar_extrinsics
 from infofuse.sync import build_index, group_radar
 
-LIDAR_TO_RADAR = -0.14      # [s] add to lidar times (README, known data issues)
 VR_LIM = 4.0                # [m/s] color scale
 
 
 def to_start_frame(det, odom):
     """Detections in the start frame, with the lidar poses at the radar times."""
-    t = (odom["t_mid"].fillna(odom["t"]) if "t_mid" in odom else odom["t"]) + LIDAR_TO_RADAR
-    return to_world([np.interp(det["t"], t, odom[k]) for k in ("x", "y", "yaw")], det["x"], det["y"])
+    return to_world([np.interp(det["t"], lidar_time(odom), odom[k]) for k in ("x", "y", "yaw")], det["x"], det["y"])
 
 
 ego = pd.read_csv(RADAR_EGO)
