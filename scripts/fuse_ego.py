@@ -14,9 +14,9 @@ import numpy as np
 import pandas as pd
 
 from infofuse.kf import ODOMETRY, SENSORS, fit_rigid_2d, rot, run
-from infofuse.kf_inputs import LIDAR, RADAR, load_measurements
+from infofuse.kf_inputs import load_measurements
 from infofuse.lidar_icp import integrate
-from infofuse.paths import DATA, FIGURES
+from infofuse.paths import DERIVED, FIGURES, LIDAR_ODOM, RADAR_EGO
 
 ELLIPSE_EVERY = 5.0      # [s] between 2-sigma position ellipses
 COLORS = {"kf": "k", "radar": "tab:blue", "lidar": "tab:orange", "gnss": "tab:green"}
@@ -32,13 +32,13 @@ if out.attrs["frame"] == "gnss":                       # GNSS frame -> start fra
     xy = out[["x", "y"]].to_numpy() @ rot(align["gnss_theta"]).T + align["gnss_t"]
     out["x"], out["y"], out["yaw"] = xy[:, 0], xy[:, 1], out["yaw"] + align["gnss_theta"]
     print("GNSS only: moved into the start frame with the all-sensor GNSS alignment")
-out.to_csv(DATA / "derived" / f"kf_{tag}.csv", index=False)
+out.to_csv(DERIVED / f"kf_{tag}.csv", index=False)
 
 # === reference tracks in the start frame ===
 gnss = meas[meas["sensor"] == "gnss"].copy()
 gnss[["x", "y"]] = gnss[["z1", "z2"]].to_numpy() @ rot(align["gnss_theta"]).T + align["gnss_t"]
-lidar = pd.read_csv(LIDAR)
-radar = pd.read_csv(RADAR).dropna(subset=["vx", "w"])
+lidar = pd.read_csv(LIDAR_ODOM)
+radar = pd.read_csv(RADAR_EGO).dropna(subset=["vx", "w"])
 v = radar[["vx", "vy", "w"]].to_numpy()
 radar_pose = integrate(0.5 * (v[1:] + v[:-1]) * np.diff(radar["t"])[:, None])
 

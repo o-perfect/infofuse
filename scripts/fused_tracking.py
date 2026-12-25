@@ -13,14 +13,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from infofuse.paths import DATA, FIGURES
+from infofuse.paths import DERIVED, FIGURES, LIDAR_DET, LIDAR_STEPS, RADAR_DET, RADAR_EGO
 from infofuse.tracking import integrate_ego, pose_at, run
 
-DERIVED = DATA / "derived"
 LONG, SHORT = 5.0, 2.0      # [s] long tracks; confirmed tracks shorter than SHORT are probably ghosts
 COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 
-ego = pd.read_csv(DERIVED / "radar_ego.csv")
+ego = pd.read_csv(RADAR_EGO)
 times = ego["t"].to_numpy()
 if "--radar-pose" in sys.argv:
     pose = integrate_ego(ego)
@@ -28,9 +27,9 @@ else:
     # one row per measurement: keep the last one of each time
     pose = pd.read_csv(DERIVED / "kf_radar+lidar+gnss.csv")[["t", "x", "y", "yaw"]].drop_duplicates("t", keep = "last")
 print("ego pose:", "radar" if "--radar-pose" in sys.argv else "KF radar + lidar + GNSS")
-radar = pd.read_csv(DERIVED / "radar_detections.csv")
-lidar = pd.read_csv(DERIVED / "lidar_detections.csv")
-lidar_times = pd.read_csv(DERIVED / "lidar_steps.csv")["t"].to_numpy()
+radar = pd.read_csv(RADAR_DET)
+lidar = pd.read_csv(LIDAR_DET)
+lidar_times = pd.read_csv(LIDAR_STEPS)["t"].to_numpy()
 with_lidar = {"lidar_times": lidar_times, "lidar_det": lidar}
 runs = {"radar": run(times, pose, radar),
         "lidar": run(times, pose, radar.iloc[:0], **with_lidar),

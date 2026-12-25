@@ -12,7 +12,7 @@ from scipy.spatial import cKDTree
 from infofuse.lidar import LIDAR_NAMES, group_lidar
 from infofuse.lidar_merge import (EGO_BOX, LIDAR_ID, T, crop_ego, crop_range, fit_ground, merge_scan,
                                   remove_ground, voxel_downsample)
-from infofuse.paths import DATA, FIGURES
+from infofuse.paths import FIGURES
 from infofuse.sync import build_index
 
 TIMES = {"standing": 2.0, "turning": 15.0, "straight": 40.0}    # [s] after the first measurement
@@ -92,7 +92,7 @@ def check_all(groups):
     print(f"  time per scan: median {np.median(total):.0f} ms, max {total.max():.0f} ms")
 
 
-groups = group_lidar(build_index(DATA))
+groups = group_lidar(build_index())
 t_groups = np.array([g["t"] for g in groups])
 FIGURES.mkdir(parents = True, exist_ok = True)
 for name, t in TIMES.items():

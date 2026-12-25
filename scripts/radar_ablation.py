@@ -17,16 +17,15 @@ import pandas as pd
 from scipy.integrate import cumulative_trapezoid
 
 from infofuse.ego_velocity import EGO_RADARS, estimate_all
-from infofuse.paths import DATA, FIGURES
+from infofuse.paths import DERIVED, FIGURES, LIDAR_ODOM, RADAR_EGO, cached_csv
 from infofuse.radar import RADAR_NAMES, radar_extrinsics
 from infofuse.sync import build_index, group_radar
 
 TURN = (4.0, 20.0)          # [s]
 STILL = (0.3, 3.0)          # [s] vehicle standing
 LIDAR_TO_RADAR = -0.14      # [s] add to lidar times (README, known data issues)
-DERIVED = DATA / "derived"
 CONFIGS = {"A) radar1-8": (tuple(sorted(RADAR_NAMES)), DERIVED / "radar_ego_all8.csv"),
-           "B) radar1-7": (EGO_RADARS, DERIVED / "radar_ego.csv")}
+           "B) radar1-7": (EGO_RADARS, RADAR_EGO)}
 COLORS = {"A) radar1-8": "#257de0", "B) radar1-7": "#f47230", "lidar ICP": "#00b894"}
 OUT = DERIVED / "radar_ablation.csv"
 
@@ -49,21 +48,13 @@ def metrics(ego, lidar):
             "failed_groups": int(ego["w"].isna().sum())}
 
 
-def radar_run(radars, path):
-    """Per-group ego-velocity with these radars, cached in path."""
-    if path.exists() and "--force" not in sys.argv:
-        return pd.read_csv(path)
-    ego = estimate_all(group_radar(build_index(DATA)), radar_extrinsics(), radars = radars)
-    ego.to_csv(path, index = False)
-    print(f"saved {path}")
-    return ego
-
-
-odom = pd.read_csv(DERIVED / "lidar_odom.csv").dropna(subset = ["w"])
+odom = pd.read_csv(LIDAR_ODOM).dropna(subset = ["w"])
 t_lidar = odom["t_mid"] if "t_mid" in odom else odom["t"]
 lidar = pd.DataFrame({"t": t_lidar + LIDAR_TO_RADAR, "w": odom["w"], "dyaw": odom["dyaw"]})
 
-runs = {name: radar_run(radars, path) for name, (radars, path) in CONFIGS.items()}
+groups, extr = group_radar(build_index()), radar_extrinsics()
+runs = {name: cached_csv(path, lambda: estimate_all(groups, extr, radars=radars), "--force" in sys.argv)
+        for name, (radars, path) in CONFIGS.items()}
 rows = [{"config": name, **metrics(ego, lidar)} for name, ego in runs.items()]
 turn = window(lidar["t"], *TURN)
 rows.append({"config": "lidar ICP", "yaw_total_deg": np.rad2deg(lidar["dyaw"].sum()),

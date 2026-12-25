@@ -13,12 +13,10 @@ import pandas as pd
 
 from infofuse.lidar import FIRST_SCAN, group_lidar
 from infofuse.lidar_icp import icp, integrate, load_scan, move, scan_time, velocities
-from infofuse.paths import DATA, FIGURES
+from infofuse.paths import DERIVED, FIGURES, LIDAR_ODOM, RADAR_EGO, cached_csv
 from infofuse.sync import build_index, estimate_offset
 
-OUT = DATA / "derived" / "lidar_odom.csv"
-RESIDUALS = DATA / "derived" / "lidar_icp_residuals.csv"
-RADAR = DATA / "derived" / "radar_ego.csv"
+RESIDUALS = DERIVED / "lidar_icp_residuals.csv"
 MAP_STEP = 10            # one scan out of this many in the map
 MAP_HEIGHT = (0.0, 2.0)  # [m] z slice shown in the map
 TURN = (7, 20)           # [s] for the residuals per lidar
@@ -64,16 +62,17 @@ def run(groups):
     return odom[order], pd.DataFrame(residuals)
 
 
-groups = group_lidar(build_index(DATA))[FIRST_SCAN:]
-if OUT.exists() and "--force" not in sys.argv:
-    print(f"using {OUT}, --force recomputes it")
-else:
+def compute():
     start = time.perf_counter()
     odom, residuals = run(groups)
     print(f"time per scan: {(time.perf_counter() - start) / len(groups):.2f} s")
-    odom.to_csv(OUT, index = False)
     residuals.to_csv(RESIDUALS, index = False)
-odom, residuals, radar = pd.read_csv(OUT), pd.read_csv(RESIDUALS), pd.read_csv(RADAR)
+    return odom
+
+
+groups = group_lidar(build_index())[FIRST_SCAN:]
+odom = cached_csv(LIDAR_ODOM, compute, "--force" in sys.argv)
+residuals, radar = pd.read_csv(RESIDUALS), pd.read_csv(RADAR_EGO)
 
 # === radar dead reckoning over the same time span ===
 radar = radar[(radar["t"] >= odom["t"].iloc[0]) & (radar["t"] <= odom["t"].iloc[-1])]
@@ -150,4 +149,4 @@ for panel, c, scale, unit in ((1, "vx", 1, "m/s"), (3, "w", np.rad2deg(1), "deg/
 plt.xlabel("time [s]")
 plt.tight_layout()
 plt.savefig(FIGURES / "lidar_icp_vs_radar.png", dpi = 130)
-print(f"saved {OUT.name}, lidar_icp_traj.png, lidar_icp_vs_radar.png")
+print("saved lidar_icp_traj.png, lidar_icp_vs_radar.png")

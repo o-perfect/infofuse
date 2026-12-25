@@ -6,7 +6,7 @@ import sys
 
 import matplotlib.pyplot as plt
 
-from infofuse.paths import DATA, FIGURES
+from infofuse.paths import FIGURES
 from infofuse.radar import RADAR_NAMES, load_radar_group, radar_extrinsics
 from infofuse.sync import build_index, group_radar
 
@@ -14,7 +14,7 @@ from infofuse.sync import build_index, group_radar
 COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600",
           "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 
-groups = group_radar(build_index(DATA))
+groups = group_radar(build_index())
 k = int(sys.argv[1]) if len(sys.argv) > 1 else len(groups) // 2
 extr = radar_extrinsics()
 pts = load_radar_group(groups[k], extr)

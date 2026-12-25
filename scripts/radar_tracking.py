@@ -11,10 +11,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from infofuse.paths import DATA, FIGURES
+from infofuse.paths import DERIVED, FIGURES, RADAR_DET, RADAR_EGO
 from infofuse.tracking import M_HITS, T_CONFIRM, T_DELETE, integrate_ego, pose_at, run
 
-DERIVED = DATA / "derived"
 SETTINGS = [(6, 0.5, 1.5), (6, 0.5, 2.5), (8, 1.0, 1.5), (8, 1.0, 2.5)]   # (hits, in seconds, deletion time)
 LONG = 5.0          # [s] confirmed for at least this long: "long" track, used for the NIS
 SHORT = 2.0         # [s] confirmed tracks shorter than this are probably ghosts
@@ -48,8 +47,8 @@ def compare_row(tracks, setting):
             "nis_long_mean": nis.mean(), "nis_long_median": nis.median(), "nis_updates": len(nis)}
 
 
-ego = pd.read_csv(DERIVED / "radar_ego.csv")
-det = pd.read_csv(DERIVED / "radar_detections.csv")
+ego = pd.read_csv(RADAR_EGO)
+det = pd.read_csv(RADAR_DET)
 times, pose = ego["t"].to_numpy(), integrate_ego(ego)
 print(f"{len(times)} steps, {det['t'].nunique()} with detections, {len(det)} detections")
 

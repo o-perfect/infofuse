@@ -10,12 +10,10 @@ import numpy as np
 import pandas as pd
 
 from infofuse.moving import detect
-from infofuse.paths import DATA, FIGURES
+from infofuse.paths import FIGURES, LIDAR_ODOM, RADAR_DET, RADAR_EGO
 from infofuse.radar import load_radar_group, radar_extrinsics
 from infofuse.sync import build_index, group_radar
 
-DERIVED = DATA / "derived"
-OUT = DERIVED / "radar_detections.csv"
 LIDAR_TO_RADAR = -0.14      # [s] add to lidar times (README, known data issues)
 VR_LIM = 4.0                # [m/s] color scale
 
@@ -28,8 +26,8 @@ def to_start_frame(det, odom):
     return x + c * det["x"] - s * det["y"], y + s * det["x"] + c * det["y"]
 
 
-ego = pd.read_csv(DERIVED / "radar_ego.csv")
-groups = group_radar(build_index(DATA))
+ego = pd.read_csv(RADAR_EGO)
+groups = group_radar(build_index())
 if len(ego) != len(groups):
     raise SystemExit("radar_ego.csv does not match the radar groups: run scripts.radar_ego --force")
 extr, tables = radar_extrinsics(), []
@@ -40,13 +38,13 @@ for group, motion in zip(groups, ego[["vx", "vy", "w"]].to_numpy()):
     table.insert(0, "t", group["t"])
     tables.append(table)
 det = pd.concat(tables, ignore_index = True)
-det.to_csv(OUT, index = False, float_format = "%.4f")
+det.to_csv(RADAR_DET, index = False, float_format = "%.4f")
 print(f"{len(det)} detections in {det['t'].nunique()} of {len(groups)} radar groups, "
       f"max {det.groupby('t').size().max()} per group")
-print(f"saved {OUT}")
+print(f"saved {RADAR_DET}")
 
 # === figure ===
-has_odom = (DERIVED / "lidar_odom.csv").exists()
+has_odom = LIDAR_ODOM.exists()
 fig, ax = plt.subplots(1, 1 + has_odom, figsize = (8 + 7 * has_odom, 7), squeeze = False)
 ax = ax[0]
 h = ax[0].scatter(det["t"], np.hypot(det["x"], det["y"]), c = det["vr"], s = 8,
@@ -56,7 +54,7 @@ ax[0].set_xlabel("time (s)")
 ax[0].set_ylabel("distance from the car (m)")
 ax[0].set_title("Moving objects seen by the radars", loc = "left")
 if has_odom:
-    odom = pd.read_csv(DERIVED / "lidar_odom.csv")
+    odom = pd.read_csv(LIDAR_ODOM)
     x, y = to_start_frame(det, odom)
     h = ax[1].scatter(x, y, c = det["t"], s = 8, cmap = "viridis")
     fig.colorbar(h, ax = ax[1], label = "time (s)")

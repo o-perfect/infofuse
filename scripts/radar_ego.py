@@ -9,28 +9,20 @@ import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 
 from infofuse.ego_velocity import estimate_all
-from infofuse.paths import DATA, FIGURES
+from infofuse.paths import FIGURES, RADAR_EGO, cached_csv
 from infofuse.radar import radar_extrinsics
 from infofuse.sync import build_index, estimate_offset, group_radar, load_gnss
 
-OUT = DATA / "derived" / "radar_ego.csv"
 YAW_OK = 20.0          # [s] GNSS heading jumps around before this (README)
 SMOOTH = 0.5           # [s] window for the yaw-rate comparison
 RADAR_C, GNSS_C = "#257de0", "#f47230"
 
-idx = build_index(DATA)
-if OUT.exists() and "--force" not in sys.argv:
-    ego = pd.read_csv(OUT)
-else:
-    ego = estimate_all(group_radar(idx), radar_extrinsics())
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    ego.to_csv(OUT, index=False)
-    print(f"saved {OUT}")
+idx = build_index()
+ego = cached_csv(RADAR_EGO, lambda: estimate_all(group_radar(idx), radar_extrinsics()), "--force" in sys.argv)
 
-gnss = load_gnss(DATA)
+gnss = load_gnss()
 gnss["t"] = (gnss["t_ns"] - idx["t_ns"].iloc[0]) / 1e9
 fix = gnss[gnss["fix"]]
 

@@ -10,12 +10,10 @@ lidar_odom.csv. The radar is the time reference; LAG is subtracted from the othe
 import pandas as pd
 
 from infofuse.gnss import load_gnss_local
-from infofuse.paths import DATA
+from infofuse.paths import DATA, LIDAR_ODOM, RADAR_EGO
 from infofuse.sync import build_index
 
 LAG = {"radar": 0.0, "lidar": 0.14, "gnss": 0.36}    # [s] subtracted from the sensor's t
-RADAR = DATA / "derived" / "radar_ego.csv"
-LIDAR = DATA / "derived" / "lidar_odom.csv"
 COLUMNS = ["t", "sensor", "z1", "z2"]
 
 
@@ -40,7 +38,7 @@ def merge(parts, lags=True):
     return meas.sort_values("t", kind="stable").reset_index(drop=True)
 
 
-def load_measurements(lags=True, data_dir=DATA, radar=RADAR, lidar=LIDAR):
+def load_measurements(lags=True, data_dir=DATA, radar=RADAR_EGO, lidar=LIDAR_ODOM):
     """All three sensors. Needs radar_ego.csv (scripts.radar_ego) and lidar_odom.csv
     (scripts.lidar_odometry)."""
     lidar_df = pd.read_csv(lidar)

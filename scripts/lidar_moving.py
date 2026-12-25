@@ -18,19 +18,18 @@ from infofuse.kf_inputs import LAG
 from infofuse.lidar import LIDAR_NAMES, group_lidar
 from infofuse.lidar_merge import LIDAR_ID, crop_ego, fit_ground, merge_scan, voxel_downsample
 from infofuse.lidar_moving import HEIGHT, MAX_RANGE, REF_DT, detect, range_image, seen_through, to_reference
-from infofuse.paths import DATA, FIGURES
+from infofuse.paths import FIGURES, LIDAR_DET, LIDAR_ODOM, LIDAR_STEPS, RADAR_DET
 from infofuse.sync import build_index
 
-DERIVED = DATA / "derived"
 HALF_SCAN = 0.05         # [s] file name = first point, a scan lasts ~0.1 s
 REF_TOLERANCE = 0.06     # [s] accept a reference scan this far from +-REF_DT
 VOXEL = 0.1              # [m]
 KEEP = 25                # scans in memory: 2 REF_DT at 10 Hz, plus margin
 
 origins = [sensor_to_vehicle("lidar", name)[:3, 3] for name in LIDAR_NAMES]
-odom = pd.read_csv(DERIVED / "lidar_odom.csv")
+odom = pd.read_csv(LIDAR_ODOM)
 odom_t, poses = odom["t"].to_numpy(), odom[["x", "y", "yaw"]].to_numpy()
-groups = [g for g in group_lidar(build_index(DATA)) if np.abs(odom_t - g["t"]).min() < 0.02]
+groups = [g for g in group_lidar(build_index()) if np.abs(odom_t - g["t"]).min() < 0.02]
 t = np.array([g["t"] for g in groups])
 pose = np.array([poses[np.abs(odom_t - s).argmin()] for s in t])
 cache = OrderedDict()
@@ -71,14 +70,14 @@ for k in range(len(groups)):
     if k % 100 == 0:
         print(f"  scan {k} / {len(groups)}", flush = True)
 det = pd.concat(tables, ignore_index = True)
-det.to_csv(DERIVED / "lidar_detections.csv", index = False, float_format = "%.4f")
-pd.DataFrame({"t": steps}).to_csv(DERIVED / "lidar_steps.csv", index = False, float_format = "%.4f")
-print(f"{len(det)} detections in {det['t'].nunique()} of {len(steps)} scans, saved {DERIVED / 'lidar_detections.csv'}")
+det.to_csv(LIDAR_DET, index = False, float_format = "%.4f")
+pd.DataFrame({"t": steps}).to_csv(LIDAR_STEPS, index = False, float_format = "%.4f")
+print(f"{len(det)} detections in {det['t'].nunique()} of {len(steps)} scans, saved {LIDAR_DET}")
 
 # === figure ===
 fig, ax = plt.subplots(figsize = (12, 6))
-if (DERIVED / "radar_detections.csv").exists():
-    radar = pd.read_csv(DERIVED / "radar_detections.csv")
+if RADAR_DET.exists():
+    radar = pd.read_csv(RADAR_DET)
     ax.scatter(radar["t"], np.hypot(radar["x"], radar["y"]), s = 10, color = "#f2a600", label = "radar")
 ax.scatter(det["t"], np.hypot(det["x"], det["y"]), s = 5, color = "#257de0", label = "lidar")
 ax.set_xlabel("time (s)")

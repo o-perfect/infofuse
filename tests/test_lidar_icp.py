@@ -4,7 +4,7 @@ import pytest
 
 from infofuse.lidar import group_lidar
 from infofuse.lidar_icp import icp, integrate, load_scan, move, prepare, velocities
-from infofuse.paths import DATA, LIDAR_NPY
+from infofuse.paths import LIDAR_NPY
 from infofuse.sync import build_index
 
 MOTION = np.array([0.10, -0.02, np.deg2rad(2)])
@@ -42,7 +42,7 @@ def test_icp_recovers_known_motion_in_a_room():
 
 @pytest.mark.skipif(not (LIDAR_NPY / "lidar0").exists(), reason = "needs the real data")
 def test_icp_recovers_known_motion_on_a_real_scan():
-    scan = load_scan(group_lidar(build_index(DATA))[400])
+    scan = load_scan(group_lidar(build_index())[400])
     moved = {**scan, "xyz": move(scan["xyz"], inverse(MOTION))}
     check_motion(icp(moved, scan))
 

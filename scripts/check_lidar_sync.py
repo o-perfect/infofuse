@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from infofuse.lidar import LIDAR_NAMES, group_lidar, load_vehicle_frame
-from infofuse.paths import DATA, FIGURES
+from infofuse.paths import FIGURES
 from infofuse.sync import build_index
 
 PLOT_TIME = 30.0    # [s] after the first measurement
@@ -11,7 +11,7 @@ PLOT_RANGE = 30    # [m]
 GAP_FACTOR = 1.5    # a gap = period longer than this many median periods
 COLORS = ("tab:blue", "tab:orange", "tab:green")
 
-idx = build_index(DATA)
+idx = build_index()
 groups = group_lidar(idx)
 complete = [g for g in groups if all(f"lidar{i}" in g for i in range(3))]
 t_ref = np.array([g["t"] for g in complete])
