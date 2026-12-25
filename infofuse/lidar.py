@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 
-from infofuse.calibration import sensor_to_vehicle, transform_points
+from infofuse.geometry import sensor_to_vehicle, transform_points
 from infofuse.paths import LIDAR_NPY
 from infofuse.sync import group_scans
 

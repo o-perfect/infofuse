@@ -9,8 +9,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from infofuse.calibration import sensor_to_vehicle
-from infofuse.kf_inputs import LAG
+from infofuse.geometry import sensor_to_vehicle
+from infofuse.kf import LAG
 from infofuse.lidar import LIDAR_NAMES, group_lidar
 from infofuse.lidar_merge import LIDAR_ID, crop_ego, fit_ground, height, merge_scan, voxel_downsample
 from infofuse.lidar_moving import HEIGHT, MAX_RANGE, REF_DT, detect, range_image, seen_through, to_reference

@@ -6,7 +6,8 @@ import pandas as pd
 import pytest
 
 from infofuse.geometry import rot2d
-from infofuse.kf import Model, ctrv_f, ctrv_jacobian, ctrv_noise, fit_rigid_2d, run
+from infofuse.kf import (LAG, Model, ctrv_f, ctrv_jacobian, ctrv_noise, fit_rigid_2d, gnss_rows, merge, run,
+                         velocity_rows)
 
 DT = 0.05
 # noise of drive(), and process noise for its 1 m/s^2 start and yaw-rate steps (harsher than the car)
@@ -117,8 +118,6 @@ def test_rejects_unknown_sensor():
 
 
 def test_merge_subtracts_lags_and_sorts():
-    from infofuse.kf_inputs import LAG, gnss_rows, merge, velocity_rows
-
     radar = velocity_rows(pd.DataFrame({"t": [0.0, 0.5], "vx": [1.0, np.nan], "w": [0.1, 0.2]}), "radar")
     lidar = velocity_rows(pd.DataFrame({"t": [0.1], "t_mid": [0.4], "vx": [2.0], "w": [0.3]}), "lidar", "t_mid")
     gnss = gnss_rows(pd.DataFrame({"t_ns": [10**9 + 500_000_000], "x": [3.0], "y": [4.0]}), t0_ns=10**9)

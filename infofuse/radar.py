@@ -1,7 +1,7 @@
 """Radar loading and sensor -> vehicle frame transform (origin rear axle, x forward, y left, z up)."""
 import numpy as np
 
-from infofuse.calibration import sensor_to_vehicle, transform_points
+from infofuse.geometry import sensor_to_vehicle, transform_points
 from infofuse.paths import CALIBRATION
 
 # folder name -> calibration name (calibration PDF)

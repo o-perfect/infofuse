@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from infofuse.geometry import to_world
-from infofuse.kf_inputs import lidar_time
+from infofuse.kf import lidar_time
 from infofuse.moving import detect
 from infofuse.paths import LIDAR_ODOM, RADAR_DET, RADAR_EGO
 from infofuse.plotting import INK, save, style

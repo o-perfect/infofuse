@@ -10,9 +10,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from infofuse.kf import ODOMETRY, SENSORS, fit_rigid_2d, run
-from infofuse.kf_inputs import lidar_time, load_measurements
 from infofuse.geometry import integrate_ego, to_world
+from infofuse.kf import ODOMETRY, SENSORS, fit_rigid_2d, lidar_time, load_measurements, run
 from infofuse.paths import DERIVED, LIDAR_ODOM, RADAR_EGO
 from infofuse.plotting import save, style
 
