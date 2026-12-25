@@ -1,34 +1,14 @@
-"""Radar ego-velocity from Doppler, all radars together (RANSAC).
+"""Radar ego-velocity (vx, vy, w) from Doppler, all radars together (RANSAC).
 
-Model (planar, vehicle frame at rear axle, x fwd, y left, z up):
-for a static point seen by a radar at position o, the radar moves with
-    v_s = v + w x o = (vx - w*oy, vy + w*ox, 0)
-and the measured Doppler is
-    doppler = -dir . v_s
-            = -(dx*vx + dy*vy + w*(dy*ox - dx*oy))
-which is linear in (vx, vy, w). Sign checked on the data: driving forward
-gives vx > 0, i.e. approaching static points have negative Doppler.
-
-Inliers = static world. Outliers = moving objects (input for tracking).
-At the rear axle a car does not slide sideways, so vy should be ~0; it is fitted
-anyway and serves as a check of the extrinsics (on this sequence |vy| < 0.09 m/s).
-
-The returned cov only reflects Doppler noise (inlier residual std ~0.03 m/s), so
-it is far too small for a Kalman filter on its own: it ignores timing between the
-radars, the planar model and calibration errors. Inflate it there.
-
-radar8 (RearRight) is left out by default (EGO_RADARS): calibration.json puts it at
-x = 1.27 m, but the data say ~0.6 m (RearLeft is at 0.63 m). With so short lever arms
-between the radars, w comes from their position differences, so that one wrong x makes
-the yaw rate ~20 % too low (total yaw -85 deg with radar8, -115 deg without, lidar ICP
--107 deg; scripts.radar_ablation).
+A static point seen from a radar at o (vehicle frame) has doppler = -(dx vx + dy vy + w (dy ox - dx oy)),
+linear in (vx, vy, w). Inliers = static world, outliers = moving objects.
 """
 import numpy as np
 import pandas as pd
 
 from infofuse.radar import load_radar_group
 
-EGO_RADARS = tuple(f"radar{n}" for n in range(1, 8))    # radar8 left out, see above
+EGO_RADARS = tuple(f"radar{n}" for n in range(1, 8))    # radar8 left out: wrong x in calibration.json
 
 
 def design_matrix(pts: dict) -> np.ndarray:
@@ -38,12 +18,9 @@ def design_matrix(pts: dict) -> np.ndarray:
 
 
 def ransac_ego(pts: dict, thresh=0.1, n_iter=200, min_inliers=10, rng=None) -> dict:
-    """Fit (vx, vy, w) to one radar group.
+    """Fit (vx, vy, w) to one radar group, thresh = inlier Doppler residual [m/s].
 
-    thresh: inlier threshold on the Doppler residual (m/s).
-    Returns vx, vy, w, cov (3x3, from the inlier residuals, for the Kalman
-    filter), sigma (inlier residual std), inliers (bool mask over the points).
-    All NaN if there are too few points or inliers.
+    Returns vx, vy, w, cov (from the inlier residuals), sigma, inliers (mask). NaN if too few inliers.
     """
     rng = np.random.default_rng(0) if rng is None else rng
     A, y = design_matrix(pts), pts["doppler"]
@@ -53,7 +30,7 @@ def ransac_ego(pts: dict, thresh=0.1, n_iter=200, min_inliers=10, rng=None) -> d
     if n < min_inliers:
         return fail
 
-    # All hypotheses at once: n_iter random triples -> n_iter 3x3 solves.
+    # all hypotheses at once: n_iter random triples -> n_iter 3x3 solves
     idx = np.array([rng.choice(n, 3, replace=False) for _ in range(n_iter)])
     As, ys = A[idx], y[idx]
     ok = np.abs(np.linalg.det(As)) > 1e-6          # skip near-degenerate triples
@@ -63,7 +40,7 @@ def ransac_ego(pts: dict, thresh=0.1, n_iter=200, min_inliers=10, rng=None) -> d
     counts = (np.abs(A @ X.T - y[:, None]) < thresh).sum(axis=0)
     inl = np.abs(A @ X[np.argmax(counts)] - y) < thresh
 
-    # Refit on inliers, then recompute inliers once with the better model.
+    # refit on the inliers, twice
     for _ in range(2):
         if inl.sum() < min_inliers:
             return fail
@@ -79,8 +56,7 @@ def ransac_ego(pts: dict, thresh=0.1, n_iter=200, min_inliers=10, rng=None) -> d
 
 
 def estimate_all(groups: list, extr: dict, radars=EGO_RADARS, **kw) -> pd.DataFrame:
-    """Run ransac_ego on every radar group, with the radars in radars. One row per group:
-    t, vx, vy, w, speed, sigma, n_pts, n_inl, and std_vx, std_vy, std_w."""
+    """ransac_ego on every radar group. One row per group: t vx vy w speed sigma n_pts n_inl std_*."""
     rows = []
     for g in groups:
         pts = load_radar_group(g, extr, radars)

@@ -1,7 +1,6 @@
 """Merge the 3 lidars of one scan in the vehicle frame and clean the cloud.
 
-Columns of a merged cloud: x y z t intensity lidar_id (float64, t = Unix time [s]).
-Order used by clean_scan(): range + ego crop -> ground removal -> voxel grid.
+Merged cloud columns: x y z t intensity lidar_id (float64, t = Unix time [s]).
 """
 from pathlib import Path
 import warnings
@@ -10,19 +9,15 @@ import numpy as np
 
 from infofuse.lidar import DT, INTENSITY, LIDAR_NAMES, load_vehicle_frame
 
-# === parameters (vehicle frame: rear axle origin, x forward, y left, z up) ===
-# The lidars do not see the vehicle itself: this box removes 0 points over all 677 scans. It is only
-# a safeguard that encloses all sensor mounting positions. The blob often seen at x ~ 0, y ~ 1.5 m is
-# a person walking next to the vehicle, not the vehicle, so it is kept.
-EGO_BOX = ((-0.6, 2.0), (-0.6, 0.6), (-0.3, 1.3))    # (min, max) of x, y, z [m]
-MAX_RANGE = 60.0            # [m] horizontal distance from the rear axle
-GROUND_Z = -0.33            # [m] expected ground height, median over the sequence
+EGO_BOX = ((-0.6, 2.0), (-0.6, 0.6), (-0.3, 1.3))    # [m] (min, max) of x, y, z: safeguard only
+MAX_RANGE = 60.0            # [m]
+GROUND_Z = -0.33            # [m]
 GROUND_BAND = 0.25          # [m] plane candidates: GROUND_Z +- this
-GROUND_FIT_RANGE = 20.0     # [m] plane is fitted on points closer than this
-GROUND_FIT_POINTS = 5000    # random subset for the fit
-GROUND_INLIER = 0.05        # [m] RANSAC inlier distance
-GROUND_MAX_TILT = 3.0       # [deg] reject steeper planes
-GROUND_MARGIN = 0.15        # [m] remove everything below plane + this
+GROUND_FIT_RANGE = 20.0     # [m]
+GROUND_FIT_POINTS = 5000
+GROUND_INLIER = 0.05        # [m]
+GROUND_MAX_TILT = 3.0       # [deg]
+GROUND_MARGIN = 0.15        # [m] above the plane
 VOXEL = 0.2                 # [m]
 
 X, Y, Z, T, INTENS, LIDAR_ID = range(6)    # columns of a merged cloud
@@ -56,11 +51,7 @@ def crop_ego(points, box = EGO_BOX):
 
 
 def fit_ground(points, n_iter = 100, seed = 0):
-    """RANSAC plane z = a x + b y + c near the expected ground height. Returns (a, b, c).
-
-    Candidates are limited in height: otherwise car roofs and bonnets can win in the car park.
-    Falls back to the flat plane z = GROUND_Z if there is no valid plane.
-    """
+    """RANSAC plane z = a x + b y + c from points near GROUND_Z (not car roofs). Returns (a, b, c), flat if none."""
     near = np.hypot(points[:, X], points[:, Y]) < GROUND_FIT_RANGE
     xyz = points[near & (np.abs(points[:, Z] - GROUND_Z) < GROUND_BAND), :3]
     rng = np.random.default_rng(seed)

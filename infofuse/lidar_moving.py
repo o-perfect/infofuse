@@ -1,21 +1,8 @@
 """Moving objects from the lidar: free-space check against other scans, then DBSCAN.
 
-The lidar has no Doppler, so motion has to be seen by comparing scans. A laser ray that hits
-a wall at 20 m proves that everything before the wall is empty. So:
-1. Take a point of the current scan and move it to the time of a reference scan (ego poses).
-   If the reference scan saw THROUGH that place (its range in that direction is larger than
-   the distance of the point + MARGIN), the place was empty then and is occupied now: moving.
-2. References: about REF_DT s before and after. The one before is enough for an object that
-   approaches or crosses. One that drives away hid its present place behind itself, and only the
-   scan after shows that place empty. Using the later scan makes this an offline method
-   (REF_DT s of delay).
-3. DBSCAN on the moving points: one cluster = one object, position only (no velocity).
-
-A place that the reference scan did not see (hidden, blind sector) is unknown, not moving.
-The range image keeps the NEAREST return of each direction, neighbours included: small pose or
-calibration errors at the edges of static objects then do not look like motion.
-
-Poses: lidar odometry (lidar_odom.csv), so the lidar clock lag does not enter here.
+A point is moving if a reference scan about REF_DT s before or after (ego poses from the lidar
+odometry) saw through its place: range in that direction > distance + MARGIN. The scan after is
+needed for objects driving away, so this is offline. Unseen places are unknown, not moving.
 """
 import numpy as np
 import pandas as pd
@@ -24,17 +11,16 @@ from sklearn.cluster import DBSCAN
 
 from infofuse.geometry import from_world, to_world
 
-REF_DT = 1.0          # [s] time to the reference scans: a person at 0.7 m/s leaves its place
-CELL = 0.5            # [deg] range image cell, azimuth and elevation (point spacing ~0.2 deg)
-MARGIN = 0.3          # [m] the reference must see at least this much farther than the point
-MAX_RANGE = 40.0      # [m] from the rear axle
-HEIGHT = (0.15, 2.2)  # [m] above ground: no ground, no tree crowns
+REF_DT = 1.0          # [s]
+CELL = 0.5            # [deg] range image cell
+MARGIN = 0.3          # [m]
+MAX_RANGE = 40.0      # [m]
+HEIGHT = (0.15, 2.2)  # [m] above ground
 EPS = 0.6             # [m] DBSCAN radius
-MIN_POINTS = 10       # DBSCAN min_samples, on the 0.1 m voxel grid
-MAX_SIZE = 4.0        # [m] larger clusters are not scooters, people or carts
-MIN_TALL = 0.25       # [m] flatter clusters are ground remains
-MIN_SHARE = 0.7       # moving share of the points in the cluster's box: an object moves as a whole,
-                      # a wrong strip on the edge of a parked car does not
+MIN_POINTS = 10       # DBSCAN min_samples
+MAX_SIZE = 4.0        # [m]
+MIN_TALL = 0.25       # [m]
+MIN_SHARE = 0.7       # moving share of the points in the cluster's box
 
 N_AZ, N_EL = int(360 / CELL), int(180 / CELL)
 
@@ -49,8 +35,7 @@ def direction_cells(xyz, origin):
 
 
 def range_image(xyz, origin):
-    """Nearest range per direction over a cell and its 8 neighbours; NaN where the cell is empty.
-    xyz: the whole scan of one lidar, ground included (the ground also proves free space)."""
+    """Nearest range over each cell and its 8 neighbours, NaN where empty. xyz: one lidar, ground included."""
     cells, r = direction_cells(xyz, origin)
     image = np.full((N_EL, N_AZ), np.inf)
     np.minimum.at(image, cells, r)
@@ -74,10 +59,9 @@ def seen_through(xyz, images, origins):
 
 
 def detect(xyz, moving):
-    """Cluster the moving points of one scan (vehicle frame).
+    """Cluster the moving points of one scan (vehicle frame). Returns (table, label per point: row or -1).
 
-    Returns (table, labels): x y = middle of the cluster's box, n_pts, length, width (box in vehicle
-    axes), tall, share (moving share of the points in the box); labels = row of the table or -1 for each input point.
+    Table: x y (middle of the box), n_pts, length, width, tall (box in vehicle axes), share.
     """
     labels, rows = np.full(len(xyz), -1), []
     idx = np.flatnonzero(moving)

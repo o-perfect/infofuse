@@ -1,15 +1,7 @@
-"""Time handling for the 2024-12-05 sequence.
+"""Measurement index and clock offsets for the 2024-12-05 sequence.
 
-Step 2: build_index() lists every measurement (radar scan, lidar scan,
-        GNSS row) sorted by time, without loading any point clouds.
-Step 3: estimate_offset() finds a clock offset between two sensors by
-        comparing their speed curves.
-
-All sensors use Unix time:
-  radar filenames  = ns   (1733386108330967040.pcd)
-  lidar filenames  = s    (1733386108.500441.pcd)
-  GNSS TimeStamp   = s    (1733386108.48)
-Times are kept as int ns for sorting, plus float seconds since start (t).
+Radar file names are Unix ns, lidar file names and GNSS TimeStamp Unix s. Times are kept as int ns
+for sorting, plus float s since the first measurement (t).
 """
 from pathlib import Path
 
@@ -26,11 +18,7 @@ def _sec_str_to_ns(s: str) -> int:
 
 
 def build_index(data_dir=DATA) -> pd.DataFrame:
-    """One row per measurement, sorted by time.
-
-    Columns: t_ns, t (s since first measurement), sensor, path, gnss_row.
-    sensor is 'radar1'..'radar8', 'lidar0'..'lidar2' or 'gnss'.
-    """
+    """One row per measurement, sorted by time: t_ns, t, sensor ('radar1', 'lidar0', 'gnss', ...), path, gnss_row."""
     data_dir = Path(data_dir)
     rows = []
 
@@ -88,11 +76,9 @@ def group_radar(idx: pd.DataFrame, ref="radar1", window=0.025) -> list[dict]:
 
 
 def estimate_offset(t_a, v_a, t_b, v_b, max_lag=1.0, step=0.01):
-    """Clock offset of sensor B relative to sensor A, from speed curves.
+    """Offset to add to B's times to line B up with A, from speed curves. Returns (offset, lags, scores).
 
-    Returns (offset, lags, scores). Adding `offset` to B's timestamps lines B
-    up with A. Needs some speed changes in the data (start, stop, braking);
-    at constant speed the peak is flat and the result means nothing.
+    Needs speed changes in the data: at constant speed the peak is flat.
     """
     t_a, v_a, t_b, v_b = map(np.asarray, (t_a, v_a, t_b, v_b))
     lo = max(t_a.min(), t_b.min()) + max_lag

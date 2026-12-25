@@ -1,11 +1,7 @@
 """Radar, lidar and GNSS measurements in one time-sorted table for infofuse.kf.run().
 
-Times are seconds since the first measurement of build_index(), the same t as radar_ego.csv and
-lidar_odom.csv. The radar is the time reference; LAG is subtracted from the other sensors' times
-(both found by speed cross-correlation against the radar, see README "Known data issues"):
-- lidar 0.14 s: on the ICP velocities stamped at t_mid. If lidar_odom.csv has
-  no t_mid column, t is used (~9 ms earlier, within the accuracy of the lag).
-- GNSS 0.36 s: found on the speed; assumed to hold for the position too.
+Times in s since the first build_index() measurement; LAG (README, known data issues) puts the
+lidar and GNSS on the radar clock.
 """
 import pandas as pd
 
@@ -45,8 +41,7 @@ def merge(parts, lags=True):
 
 
 def load_measurements(lags=True, data_dir=DATA, radar=RADAR_EGO, lidar=LIDAR_ODOM):
-    """All three sensors. Needs radar_ego.csv (scripts.radar_ego) and lidar_odom.csv
-    (scripts.lidar_odometry)."""
+    """All three sensors, from radar_ego.csv and lidar_odom.csv."""
     lidar_df = pd.read_csv(lidar)
     t0_ns = int(build_index(data_dir)["t_ns"].iloc[0])
     parts = [velocity_rows(pd.read_csv(radar), "radar"),

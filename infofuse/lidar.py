@@ -34,12 +34,7 @@ def read_pcd(path):
 
 
 def compact(points):
-    """Drop second returns, keep x, y, z, dt, intensity as float32 (sensor frame).
-
-    dt = seconds since the first point of the frame. The filename is the Unix time of that
-    first point for all 3 lidars, but the per-point clock of lidar2 is not Unix time
-    (constant offset), so only the relative time is safe to use.
-    """
+    """Drop second returns, keep x, y, z, dt (s since the first point), intensity as float32."""
     t = points[:, PCD_FIELDS.index("timestamp")]
     out = np.column_stack([points[:, :3], t - t[0], points[:, PCD_FIELDS.index("intensity")]])
     return out[points[:, PCD_FIELDS.index("is_2nd_return")] == 0].astype(np.float32)
