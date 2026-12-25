@@ -12,7 +12,8 @@ import numpy as np
 import pandas as pd
 
 from infofuse.paths import DERIVED, FIGURES, RADAR_DET, RADAR_EGO
-from infofuse.tracking import M_HITS, T_CONFIRM, T_DELETE, integrate_ego, pose_at, run
+from infofuse.geometry import integrate_ego, pose_at, to_world
+from infofuse.tracking import M_HITS, T_CONFIRM, T_DELETE, run
 
 SETTINGS = [(6, 0.5, 1.5), (6, 0.5, 2.5), (8, 1.0, 1.5), (8, 1.0, 2.5)]   # (hits, in seconds, deletion time)
 LONG = 5.0          # [s] confirmed for at least this long: "long" track, used for the NIS
@@ -27,13 +28,6 @@ def summary(tracks):
     span = conf.groupby("id")["t"].agg(["min", "max"])
     span["duration"] = span["max"] - span["min"]
     return span
-
-
-def det_start_frame(det, pose):
-    """Detection positions in the start frame."""
-    px, py, yaw = pose_at(pose, det["t"])
-    c, s = np.cos(yaw), np.sin(yaw)
-    return px + c * det["x"] - s * det["y"], py + s * det["x"] + c * det["y"]
 
 
 def compare_row(tracks, setting):
@@ -75,7 +69,7 @@ dist = np.hypot(conf["x"] - cx, conf["y"] - cy)
 top = list(span.index[:len(COLORS)])
 fig, ax = plt.subplots(1, 2, figsize = (15, 7))
 ax[0].scatter(det["t"], np.hypot(det["x"], det["y"]), s = 4, color = "#c8c8c8", label = "detections")
-ax[1].scatter(*det_start_frame(det, pose), s = 4, color = "#c8c8c8")
+ax[1].scatter(*to_world(pose_at(pose, det["t"]), det["x"], det["y"]), s = 4, color = "#c8c8c8")
 for k in span.index:
     m = (conf["id"] == k).to_numpy()
     color, lw, label = ("#666666", 1, None)

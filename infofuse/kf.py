@@ -45,6 +45,8 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
+from infofuse.geometry import rot2d
+
 X, Y, YAW, V, W = range(5)
 SENSORS = ("radar", "lidar", "gnss")
 ODOMETRY = ("radar", "lidar")       # sensors measuring (v, w)
@@ -132,12 +134,7 @@ def fit_rigid_2d(src, dst):
     a, b = src - src.mean(axis=0), dst - dst.mean(axis=0)
     H = a.T @ b
     theta = np.arctan2(H[0, 1] - H[1, 0], H[0, 0] + H[1, 1])
-    return theta, dst.mean(axis=0) - rot(theta) @ src.mean(axis=0)
-
-
-def rot(theta):
-    c, s = np.cos(theta), np.sin(theta)
-    return np.array([[c, -s], [s, c]])
+    return theta, dst.mean(axis=0) - rot2d(theta) @ src.mean(axis=0)
 
 
 def _gnss_start(gnss, r_std):
@@ -188,7 +185,7 @@ def run(meas, use=SENSORS, model=CTRV, r_std=R_STD):
                 aligned = True
         else:
             if sensor == "gnss" and attrs["frame"] == "start":
-                z = rot(attrs["gnss_theta"]) @ z + attrs["gnss_t"]
+                z = rot2d(attrs["gnss_theta"]) @ z + attrs["gnss_t"]
             x, P, inn, nis = update(x, P, z, H_POS if sensor == "gnss" else H_VEL, R[sensor])
         rows.append((t, sensor, *x, *np.sqrt(np.diag(P)), P[X, Y], *inn, nis))
 

@@ -3,7 +3,8 @@ import numpy as np
 import pytest
 
 from infofuse.lidar import group_lidar
-from infofuse.lidar_icp import icp, integrate, load_scan, move, prepare, velocities
+from infofuse.geometry import integrate, move
+from infofuse.lidar_icp import icp, load_scan, prepare, velocities
 from infofuse.paths import LIDAR_NPY
 from infofuse.sync import build_index
 

@@ -12,7 +12,8 @@ import numpy as np
 import pandas as pd
 
 from infofuse.lidar import FIRST_SCAN, group_lidar
-from infofuse.lidar_icp import icp, integrate, load_scan, move, scan_time, velocities
+from infofuse.geometry import integrate, integrate_ego, move
+from infofuse.lidar_icp import icp, load_scan, scan_time, velocities
 from infofuse.paths import DERIVED, FIGURES, LIDAR_ODOM, RADAR_EGO, cached_csv
 from infofuse.sync import build_index, estimate_offset
 
@@ -76,8 +77,7 @@ residuals, radar = pd.read_csv(RESIDUALS), pd.read_csv(RADAR_EGO)
 
 # === radar dead reckoning over the same time span ===
 radar = radar[(radar["t"] >= odom["t"].iloc[0]) & (radar["t"] <= odom["t"].iloc[-1])]
-v = radar[["vx", "vy", "w"]].to_numpy()
-radar_pose = integrate(0.5 * (v[1:] + v[:-1]) * np.diff(radar["t"])[:, None])
+radar_pose = integrate_ego(radar.dropna(subset = ["vx", "w"]))[["x", "y", "yaw"]].to_numpy()
 
 # === time offset to the radar, on t_mid ===
 moving = odom.dropna(subset = ["vx"])

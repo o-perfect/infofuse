@@ -22,6 +22,8 @@ import pandas as pd
 from scipy.ndimage import minimum_filter
 from sklearn.cluster import DBSCAN
 
+from infofuse.geometry import from_world, to_world
+
 REF_DT = 1.0          # [s] time to the reference scans: a person at 0.7 m/s leaves its place
 CELL = 0.5            # [deg] range image cell, azimuth and elevation (point spacing ~0.2 deg)
 MARGIN = 0.3          # [m] the reference must see at least this much farther than the point
@@ -58,12 +60,8 @@ def range_image(xyz, origin):
 
 def to_reference(xyz, pose, ref_pose):
     """Points from the vehicle frame at pose to the vehicle frame at ref_pose; pose = (x, y, yaw)."""
-    a = pose[2] - ref_pose[2]
-    c, s = np.cos(a), np.sin(a)
-    cr, sr = np.cos(ref_pose[2]), np.sin(ref_pose[2])
-    dx, dy = pose[0] - ref_pose[0], pose[1] - ref_pose[1]
-    return np.column_stack([c * xyz[:, 0] - s * xyz[:, 1] + cr * dx + sr * dy,
-                            s * xyz[:, 0] + c * xyz[:, 1] - sr * dx + cr * dy, xyz[:, 2]])
+    x, y = from_world(ref_pose, *to_world(pose, xyz[:, 0], xyz[:, 1]))
+    return np.column_stack([x, y, xyz[:, 2]])
 
 
 def seen_through(xyz, images, origins):

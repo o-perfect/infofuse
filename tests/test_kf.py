@@ -5,7 +5,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from infofuse.kf import Model, ctrv_f, ctrv_jacobian, ctrv_noise, fit_rigid_2d, rot, run
+from infofuse.geometry import rot2d
+from infofuse.kf import Model, ctrv_f, ctrv_jacobian, ctrv_noise, fit_rigid_2d, run
 
 DT = 0.05
 # noise of drive(), and process noise for its 1 m/s^2 start and yaw-rate steps (harsher than the car)
@@ -38,7 +39,7 @@ def drive(seed=0, gnss_theta=0.7, gnss_t=(5.0, -3.0), noise=1.0):
         if k % 2 == 0:
             rows.append((t[k], "lidar", v[k] + noisy(0.05), w[k] + noisy(0.02)))
         if k % 4 == 0 and t[k] >= 6:
-            g = rot(gnss_theta).T @ (x[k, :2] - gnss_t) + noisy(0.3, 2)
+            g = rot2d(gnss_theta).T @ (x[k, :2] - gnss_t) + noisy(0.3, 2)
             rows.append((t[k], "gnss", *g))
     meas = pd.DataFrame(rows, columns=["t", "sensor", "z1", "z2"])
     return t, x, meas
@@ -68,7 +69,7 @@ def test_ctrv_jacobian_matches_finite_differences(w):
 
 def test_fit_rigid_2d_recovers_transform():
     src = np.random.default_rng(1).uniform(-10, 10, (20, 2))
-    theta, t = fit_rigid_2d(src, src @ rot(-2.5).T + [3, 4])
+    theta, t = fit_rigid_2d(src, src @ rot2d(-2.5).T + [3, 4])
     assert theta == pytest.approx(-2.5)
     np.testing.assert_allclose(t, [3, 4], atol=1e-9)
 

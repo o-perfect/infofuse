@@ -27,10 +27,10 @@ Every step (one per radar group or lidar scan, also those without detections):
 """
 import numpy as np
 import pandas as pd
-from scipy.integrate import cumulative_trapezoid
 from scipy.optimize import linear_sum_assignment
 from scipy.stats import chi2
 
+from infofuse.geometry import pose_at, rot2d, to_world
 from infofuse.moving import position_cov
 
 Q_ACC = 1.0            # [m^2/s^3] white acceleration noise density (scooters speed up and turn)
@@ -48,29 +48,6 @@ T_DELETE = 2.5         # [s] delete a track after this long without a hit
 NO_GATE = 1e6          # cost of a pair outside the gate
 
 
-def integrate_ego(ego):
-    """Pose (t, x, y, yaw) in the start frame from ego velocities (t, vx, vy, w), vehicle frame."""
-    t = ego["t"].to_numpy()
-    vx, vy, w = (ego[k].fillna(0.0).to_numpy() for k in ("vx", "vy", "w"))
-    yaw = cumulative_trapezoid(w, t, initial = 0)
-    c, s = np.cos(yaw), np.sin(yaw)
-    x = cumulative_trapezoid(c * vx - s * vy, t, initial = 0)
-    y = cumulative_trapezoid(s * vx + c * vy, t, initial = 0)
-    return pd.DataFrame({"t": t, "x": x, "y": y, "yaw": yaw})
-
-
-def pose_at(pose, t):
-    """(x, y, yaw) of the ego pose interpolated at time t."""
-    yaw = np.unwrap(pose["yaw"].to_numpy())
-    return (np.interp(t, pose["t"], pose["x"]), np.interp(t, pose["t"], pose["y"]),
-            np.interp(t, pose["t"], yaw))
-
-
-def rot(a):
-    c, s = np.cos(a), np.sin(a)
-    return np.array([[c, -s], [s, c]])
-
-
 def cv_model(dt):
     """Transition F and process noise Q of the CV model, state (x, y, vx, vy)."""
     F = np.eye(4)
@@ -84,11 +61,10 @@ def cv_model(dt):
 
 def to_start_frame(det, ego_pose):
     """Measurements of one group's detections in the start frame: list of (z, H, R)."""
-    px, py, yaw = ego_pose
-    Rz = rot(yaw)
+    Rz = rot2d(ego_pose[2])
     out = []
     for d in det.itertuples():
-        xy = np.array([px, py]) + Rz @ [d.x, d.y]
+        xy = to_world(ego_pose, d.x, d.y)
         u = Rz @ [d.ux, d.uy]
         H = np.zeros((3, 4))
         H[0, 0] = H[1, 1] = 1.0
@@ -105,8 +81,8 @@ def to_start_frame(det, ego_pose):
 
 def lidar_to_start_frame(det, ego_pose):
     """Measurements of one lidar scan's detections in the start frame: list of (z, H, R)."""
-    H, R, Rz = np.eye(2, 4), SIGMA_LIDAR**2 * np.eye(2), rot(ego_pose[2])
-    return [(np.array(ego_pose[:2]) + Rz @ [d.x, d.y], H, R) for d in det.itertuples()]
+    H, R = np.eye(2, 4), SIGMA_LIDAR**2 * np.eye(2)
+    return [(np.array(to_world(ego_pose, d.x, d.y)), H, R) for d in det.itertuples()]
 
 
 def new_track(z, H, R):

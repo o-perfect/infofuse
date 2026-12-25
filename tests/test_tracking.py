@@ -2,7 +2,8 @@
 import numpy as np
 import pandas as pd
 
-from infofuse.tracking import integrate_ego, run
+from infofuse.geometry import integrate_ego
+from infofuse.tracking import run
 
 DT = 0.05
 

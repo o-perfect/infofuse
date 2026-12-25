@@ -17,6 +17,7 @@ error against the radar ego-velocity):
 import numpy as np
 from scipy.spatial import cKDTree
 
+from infofuse.geometry import compose, move
 from infofuse.lidar_merge import LIDAR_ID, T, VOXEL, clean_scan, merge_scan
 
 # === parameters ===
@@ -32,21 +33,6 @@ MIN_STEP = 1e-4               # stop when |delta| is smaller (m, rad)
 HUBER = 0.05                  # [m]
 INLIER = 0.1                  # [m] residual, only for the reported inlier ratio
 MIN_CORR = 100                # fewer correspondences = failed match
-
-
-def rotation(yaw):
-    c, s = np.cos(yaw), np.sin(yaw)
-    return np.array([[c, -s], [s, c]])
-
-
-def move(xyz, motion):
-    """Apply (tx, ty, yaw) to an (N, 3) array, z unchanged."""
-    return np.column_stack([xyz[:, :2] @ rotation(motion[2]).T + motion[:2], xyz[:, 2]])
-
-
-def compose(a, b):
-    """Pose a followed by motion b expressed in the frame of a."""
-    return np.append(a[:2] + rotation(a[2]) @ b[:2], a[2] + b[2])
 
 
 def normals(xyz, k = K_NORMAL):
@@ -119,14 +105,6 @@ def icp(source, target, guess = (0, 0, 0)):
     return {"motion": motion, "cov": sigma2 * np.linalg.inv(H), "rmse": np.sqrt(np.mean(r**2)), "n_corr": len(r),
             "inlier_ratio": np.sum(np.abs(r) < INLIER) / len(source["xyz"]), "min_eig": np.linalg.eigvalsh(H)[0],
             "n_iter": it + 1, "residual": r, "lidar_id": source["lidar_id"][i]}
-
-
-def integrate(increments):
-    """(N, 3) increments (dx, dy, dyaw) -> (N + 1, 3) poses (x, y, yaw), starting from 0."""
-    poses = [np.zeros(3)]
-    for step in increments:
-        poses.append(compose(poses[-1], step))
-    return np.array(poses)
 
 
 def scan_time(scan, group):

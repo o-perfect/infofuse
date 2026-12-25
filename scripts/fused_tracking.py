@@ -14,7 +14,8 @@ import numpy as np
 import pandas as pd
 
 from infofuse.paths import DERIVED, FIGURES, LIDAR_DET, LIDAR_STEPS, RADAR_DET, RADAR_EGO
-from infofuse.tracking import integrate_ego, pose_at, run
+from infofuse.geometry import integrate_ego, pose_at
+from infofuse.tracking import run
 
 LONG, SHORT = 5.0, 2.0      # [s] long tracks; confirmed tracks shorter than SHORT are probably ghosts
 COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
