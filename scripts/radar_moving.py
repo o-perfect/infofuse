@@ -12,7 +12,7 @@ import pandas as pd
 from infofuse.moving import detect
 from infofuse.paths import DATA, FIGURES
 from infofuse.radar import load_radar_group, radar_extrinsics
-from sync import build_index, group_radar
+from infofuse.sync import build_index, group_radar
 
 DERIVED = DATA / "derived"
 OUT = DERIVED / "radar_detections.csv"

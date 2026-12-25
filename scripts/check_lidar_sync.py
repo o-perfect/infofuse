@@ -4,7 +4,7 @@ import numpy as np
 
 from infofuse.lidar import LIDAR_NAMES, group_lidar, load_vehicle_frame
 from infofuse.paths import DATA, FIGURES
-from sync import build_index
+from infofuse.sync import build_index
 
 PLOT_TIME = 30.0    # [s] after the first measurement
 PLOT_RANGE = 30    # [m]

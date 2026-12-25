@@ -72,7 +72,7 @@ def to_vehicle(points: np.ndarray, T: np.ndarray) -> dict:
 
 
 def load_radar_group(group: dict, extr: dict, radars=None) -> dict:
-    """Load all radars of one group (from sync.group_radar) into one point set.
+    """Load all radars of one group (from infofuse.sync.group_radar) into one point set.
 
     radars: folder names to use (default all 8); radars missing from the group are skipped.
     Same arrays as to_vehicle(), concatenated, plus:

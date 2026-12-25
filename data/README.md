@@ -101,7 +101,7 @@ Ego-velocity uses radar1-7 (`infofuse.ego_velocity.EGO_RADARS`): the x of radar8
 is wrong (README, known data issues). `radar_ego_all8.csv` is the same with all 8 radars, for comparison.
 
 Radar `.pcd` files are ASCII, header 11 lines, `FIELDS x y z rcs doppler`, sensor frame.
-All 1355 radar1 scans have a scan of every other radar within 25 ms (`sync.group_radar`).
+All 1355 radar1 scans have a scan of every other radar within 25 ms (`infofuse.sync.group_radar`).
 
 `radar_ego.csv` (and `radar_ego_all8.csv`): one row per group, `t vx vy w speed sigma n_pts n_inl std_vx std_vy std_w`
 (vehicle frame at rear axle, m/s and rad/s, `w` counter-clockwise positive).
@@ -134,7 +134,7 @@ but in the start frame of the KF pose (`kf_radar+lidar+gnss.csv`), or of the rad
 
 245 rows, irregular (~3.6 Hz average, gaps up to ~1.6 s). Columns: `TimeStamp, Latitude,
 Longitude, Altitude, ENU_X/Y/Z (= lon/lat/alt, not ENU), Roll, Pitch, Yaw (deg), Velocity (m/s)`.
-`sync.load_gnss` reads it raw; `infofuse.gnss.load_gnss_local` gives the usable rows with
+`infofuse.sync.load_gnss` reads it raw; `infofuse.gnss.load_gnss_local` gives the usable rows with
 `x` east / `y` north in metres around the first kept row (137 rows, from 1733386127.58 = ~19.3 s).
 
 | Rows dropped | Why |

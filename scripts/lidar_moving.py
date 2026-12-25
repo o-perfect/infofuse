@@ -19,7 +19,7 @@ from infofuse.lidar import LIDAR_NAMES, group_lidar
 from infofuse.lidar_merge import LIDAR_ID, crop_ego, fit_ground, merge_scan, voxel_downsample
 from infofuse.lidar_moving import HEIGHT, MAX_RANGE, REF_DT, detect, range_image, seen_through, to_reference
 from infofuse.paths import DATA, FIGURES
-from sync import build_index
+from infofuse.sync import build_index
 
 DERIVED = DATA / "derived"
 HALF_SCAN = 0.05         # [s] file name = first point, a scan lasts ~0.1 s

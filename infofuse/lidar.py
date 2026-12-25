@@ -5,10 +5,12 @@ import numpy as np
 
 from infofuse.calibration import sensor_to_vehicle, transform_points
 from infofuse.paths import LIDAR_NPY
+from infofuse.sync import group_scans
 
 LIDAR_NAMES = ("LidarInnoFront", "LidarInnoLeft", "LidarInnoRight")    # lidar0, lidar1, lidar2
 PCD_FIELDS = "x y z timestamp intensity flags elongation scan_id scan_idx is_2nd_return".split()
 X, Y, Z, DT, INTENSITY = range(5)    # columns of the .npy files
+FIRST_SCAN = 1                       # the first lidar2 frame is partial
 
 
 def read_pcd(path):
@@ -60,18 +62,6 @@ def load_vehicle_frame(path, lidar):
 
 
 def group_lidar(idx, ref = "lidar0", window = 0.05):
-    """Like group_radar() in sync.py, for the 3 lidars: closest scan within +-window [s] of ref.
-
-    idx comes from build_index(). The paths point to the converted .npy files, not the .pcd.
-    """
-    scans = {s: g for s, g in idx.groupby("sensor") if s.startswith("lidar")}
-    groups = []
-    for t_ref in scans[ref]["t"]:
-        group = {"t": float(t_ref)}
-        for sensor, g in scans.items():
-            offset = np.abs(g["t"].to_numpy() - t_ref)
-            k = offset.argmin()
-            if offset[k] <= window:
-                group[sensor] = LIDAR_NPY / sensor / f"{Path(g['path'].iloc[k]).stem}.npy"
-        groups.append(group)
-    return groups
+    """group_scans() for the 3 lidars, with paths to the converted .npy files."""
+    return [{k: v if k == "t" else LIDAR_NPY / k / f"{Path(v).stem}.npy" for k, v in g.items()}
+            for g in group_scans(idx, "lidar", ref, window)]

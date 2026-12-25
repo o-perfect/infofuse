@@ -14,7 +14,7 @@ import pandas as pd
 from infofuse.ego_velocity import estimate_all
 from infofuse.paths import DATA, FIGURES
 from infofuse.radar import radar_extrinsics
-from sync import build_index, estimate_offset, group_radar, load_gnss
+from infofuse.sync import build_index, estimate_offset, group_radar, load_gnss
 
 OUT = DATA / "derived" / "radar_ego.csv"
 YAW_OK = 20.0          # [s] GNSS heading jumps around before this (README)

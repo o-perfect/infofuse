@@ -11,6 +11,7 @@ import pandas as pd
 
 from infofuse.gnss import load_gnss_local
 from infofuse.paths import DATA
+from infofuse.sync import build_index
 
 LAG = {"radar": 0.0, "lidar": 0.14, "gnss": 0.36}    # [s] subtracted from the sensor's t
 RADAR = DATA / "derived" / "radar_ego.csv"
@@ -42,8 +43,6 @@ def merge(parts, lags=True):
 def load_measurements(lags=True, data_dir=DATA, radar=RADAR, lidar=LIDAR):
     """All three sensors. Needs radar_ego.csv (scripts.radar_ego) and lidar_odom.csv
     (scripts.lidar_odometry)."""
-    from sync import build_index
-
     lidar_df = pd.read_csv(lidar)
     t0_ns = int(build_index(data_dir)["t_ns"].iloc[0])
     parts = [velocity_rows(pd.read_csv(radar), "radar"),

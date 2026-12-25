@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 
 from infofuse.paths import DATA, FIGURES
 from infofuse.radar import RADAR_NAMES, load_radar_group, radar_extrinsics
-from sync import build_index, group_radar
+from infofuse.sync import build_index, group_radar
 
 # Categorical palette slots 1-8, fixed order radar1..radar8.
 COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600",

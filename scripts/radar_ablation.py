@@ -19,7 +19,7 @@ from scipy.integrate import cumulative_trapezoid
 from infofuse.ego_velocity import EGO_RADARS, estimate_all
 from infofuse.paths import DATA, FIGURES
 from infofuse.radar import RADAR_NAMES, radar_extrinsics
-from sync import build_index, group_radar
+from infofuse.sync import build_index, group_radar
 
 TURN = (4.0, 20.0)          # [s]
 STILL = (0.3, 3.0)          # [s] vehicle standing

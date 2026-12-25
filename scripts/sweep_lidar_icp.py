@@ -8,11 +8,11 @@ import time
 import numpy as np
 import pandas as pd
 
-from infofuse.lidar import group_lidar
+from infofuse.lidar import FIRST_SCAN, group_lidar
 from infofuse.lidar_icp import MAX_CURVATURE, icp, prepare
 from infofuse.lidar_merge import clean_scan, merge_scan
 from infofuse.paths import DATA
-from sync import build_index
+from infofuse.sync import build_index
 
 VOXELS = (0.1, 0.2, 0.5)         # [m]
 MAX_RANGES = (30, 60)            # [m]
@@ -20,7 +20,7 @@ MIN_RANGES = (0, 3)              # [m]
 PARTS = {"standing": (0.2, 3.0), "turn": (7.0, 14.0)}    # [s]
 
 radar = pd.read_csv(DATA / "derived" / "radar_ego.csv")
-groups = group_lidar(build_index(DATA))[1:]    # the first lidar2 frame is partial
+groups = group_lidar(build_index(DATA))[FIRST_SCAN:]
 configs = list(product(VOXELS, MAX_RANGES, MIN_RANGES, (MAX_CURVATURE,)))
 configs.append((0.2, 60, 3, 1.0))              # reference without the flatness filter
 rows = []

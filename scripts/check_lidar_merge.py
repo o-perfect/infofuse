@@ -13,7 +13,7 @@ from infofuse.lidar import LIDAR_NAMES, group_lidar
 from infofuse.lidar_merge import (EGO_BOX, LIDAR_ID, T, crop_ego, crop_range, fit_ground, merge_scan,
                                   remove_ground, voxel_downsample)
 from infofuse.paths import DATA, FIGURES
-from sync import build_index
+from infofuse.sync import build_index
 
 TIMES = {"standing": 2.0, "turning": 15.0, "straight": 40.0}    # [s] after the first measurement
 SEAM_DIST = 0.5     # [m] points of two lidars closer than this count as overlap

@@ -11,15 +11,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from infofuse.lidar import group_lidar
+from infofuse.lidar import FIRST_SCAN, group_lidar
 from infofuse.lidar_icp import icp, integrate, load_scan, move, scan_time, velocities
 from infofuse.paths import DATA, FIGURES
-from sync import build_index, estimate_offset
+from infofuse.sync import build_index, estimate_offset
 
 OUT = DATA / "derived" / "lidar_odom.csv"
 RESIDUALS = DATA / "derived" / "lidar_icp_residuals.csv"
 RADAR = DATA / "derived" / "radar_ego.csv"
-FIRST_SCAN = 1           # the first lidar2 frame is partial
 MAP_STEP = 10            # one scan out of this many in the map
 MAP_HEIGHT = (0.0, 2.0)  # [m] z slice shown in the map
 TURN = (7, 20)           # [s] for the residuals per lidar

@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from infofuse.paths import DATA
+from infofuse.sync import load_gnss
 
 WGS84_A = 6378137.0                 # [m] semi-major axis
 WGS84_E2 = 6.69437999014e-3         # first eccentricity squared
@@ -37,7 +38,7 @@ def latlon_to_local(lat, lon, lat0, lon0):
 def clean(gnss: pd.DataFrame, good_from_ns=GOOD_FROM_NS) -> pd.DataFrame:
     """Keep fix rows from good_from_ns on whose lat/lon changed since the row before.
 
-    gnss is the table from sync.load_gnss(). The repeat check runs on all fix
+    gnss is the table from infofuse.sync.load_gnss(). The repeat check runs on all fix
     rows, so a repeated position right after the cut is dropped too.
     """
     fix = gnss[gnss["fix"]]
@@ -51,8 +52,6 @@ def load_gnss_local(data_dir=DATA, good_from_ns=GOOD_FROM_NS) -> pd.DataFrame:
     Columns: t_ns, x, y, velocity, yaw (raw deg) and the original columns.
     The origin is in .attrs['lat0'], .attrs['lon0'].
     """
-    from sync import load_gnss
-
     df = clean(load_gnss(data_dir), good_from_ns)
     lat0, lon0 = df["latitude"].iloc[0], df["longitude"].iloc[0]
     df["x"], df["y"] = latlon_to_local(df["latitude"], df["longitude"], lat0, lon0)
