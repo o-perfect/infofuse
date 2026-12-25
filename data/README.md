@@ -18,8 +18,8 @@ data/
     ├── lidar_npy/lidar{0,1,2}/         # .npy, second returns dropped
     ├── radar_ego.csv                   # radar ego-velocity per radar group, radar1-7 (scripts.radar_ego)
     ├── radar_ego_all8.csv              # same with all 8 radars (scripts.radar_ablation)
-    ├── radar_detections.csv            # moving objects per radar group (scripts.radar_moving)
-    ├── radar_tracks.csv                # radar tracks, GNN + KF (scripts.radar_tracking)
+    ├── radar_detections.csv            # moving objects per radar group (scripts.moving_objects)
+    ├── radar_tracks.csv                # radar tracks, GNN + KF (scripts.track_objects)
     ├── radar_tracking_compare.csv      # track confirmation and deletion time compared
     ├── radar_ablation.csv              # radar1-8 vs radar1-7 vs lidar, summary table
     ├── kf_<sensors>[_nolag].csv        # EKF track per sensor set (scripts.fuse_ego), columns: infofuse.kf.run
@@ -63,7 +63,8 @@ measuring the distance from radar points (all 8 radars, 11 frames) to the lidar 
 ```
 pip install -r requirements.txt
 python -m scripts.convert_lidar       # about 4 min, 3 GB, skips frames already converted
-python -m scripts.check_lidar_sync    # rates, gaps, offsets + derived/figures/lidar_sync.png
+python -m scripts.check_data          # raw-data checks: radar top view, lidar sync, lidar merge -> derived/figures/radar_check.png,
+                                      # lidar_sync.png, lidar_merge_*.png  (--radar-group N, --all: merge statistics over every scan)
 ```
 
 One `float32` array (N, 5) per frame, same name as the `.pcd`: `x y z dt intensity`.
@@ -90,14 +91,11 @@ Offsets come from the filenames, so they assume the three lidar clocks agree.
 ## Radar
 
 ```
-python -m scripts.check_radar [group_no]   # top view, all 8 radars -> derived/figures/radar_check.png
 python -m scripts.radar_ego [--force]      # ego-velocity + GNSS check -> derived/radar_ego.csv, figures/radar_ego.png
 python -m scripts.radar_ablation [--force] # radar1-8 vs radar1-7 -> derived/radar_ablation.csv, figures/radar_ablation.png
-python -m scripts.radar_moving             # moving objects -> derived/radar_detections.csv, figures/radar_moving.png
-python -m scripts.radar_tracking           # GNN + KF tracks -> derived/radar_tracks.csv, figures/radar_tracking.png
 ```
 
-Ego-velocity uses radar1-7 (`infofuse.ego_velocity.EGO_RADARS`): the x of radar8 in `calibration.json`
+Ego-velocity uses radar1-7 (`infofuse.radar.EGO_RADARS`): the x of radar8 in `calibration.json`
 is wrong (README, known data issues). `radar_ego_all8.csv` is the same with all 8 radars, for comparison.
 
 Radar `.pcd` files are ASCII, header 11 lines, `FIELDS x y z rcs doppler`, sensor frame.
@@ -109,19 +107,20 @@ All 1355 radar1 scans have a scan of every other radar within 25 ms (`infofuse.s
 `radar_detections.csv`: one row per moving object and group (all 8 radars), vehicle frame at time `t`:
 `t x y vr ux uy n_pts length width rcs frac_radar8`. `vr` = radial speed over ground (away +), `ux uy` = direction
 radar -> object, so `vr = ux * v_x + uy * v_y` for an object velocity over ground in vehicle axes.
-`frac_radar8` = share of the cluster's points from radar8, for the position covariance (`infofuse.moving.position_cov`).
+`frac_radar8` = share of the cluster's points from radar8, for the position covariance (`infofuse.radar.position_cov`).
 
-`radar_tracks.csv`: one row per track and radar group, start frame of the radar ego pose (`infofuse.tracking.integrate_ego`):
+`radar_tracks.csv`: one row per track and radar group, start frame of the radar ego pose (`infofuse.geometry.integrate_ego`):
 `t id x y vx vy sx sy confirmed hit d2`. `sx sy` = position std, `hit` = updated by a detection in this group,
 `d2` = its squared Mahalanobis distance (the NIS, 3 dof). The NIS of the long confirmed tracks is ~0.4, below 3
-on purpose: the measurement covariance holds the constant radar pose errors (`infofuse.moving.position_cov`)
+on purpose: the measurement covariance holds the constant radar pose errors (`infofuse.radar.position_cov`)
 and the cluster length (L²/12 along the line of sight).
 
-## Moving objects from the lidar, radar + lidar tracking
+## Moving objects and tracking (radar and lidar)
 
 ```
-python -m scripts.lidar_moving     # -> derived/lidar_detections.csv, lidar_steps.csv, figures/lidar_moving.png
-python -m scripts.fused_tracking [--radar-pose]   # ego pose: KF (scripts.fuse_ego) or radar -> derived/tracks_{radar,lidar,radar+lidar}.csv, tracking_compare.csv, figures/fused_tracking.png
+python -m scripts.moving_objects                 # radar, then lidar (~3 min) -> derived/radar_detections.csv, lidar_detections.csv, lidar_steps.csv, figures/radar_moving.png, lidar_moving.png
+python -m scripts.track_objects [--radar-pose]   # ego pose: KF (scripts.fuse_ego) or radar -> derived/tracks_{radar,lidar,radar+lidar}.csv, tracking_compare.csv, figures/fused_tracking.png;
+                                                 # radar-only settings comparison -> radar_tracks.csv, radar_tracking_compare.csv, figures/radar_tracking.png
 python -m scripts.track_video --frames FOLDER   # boxes on the camera video (.jpg frames, name = Unix time in us) -> figures/track_video.mp4
 ```
 
