@@ -1,74 +1,31 @@
-"""Multi-object tracking of radar and lidar detections: GNN + linear Kalman filter (CV model).
+"""Multi-object tracking of radar and lidar detections: GNN + linear KF (CV model), ego start frame.
 
-Frame: the start frame of the ego pose (t, x, y, yaw), an input. scripts.fused_tracking uses the
-fused ego-motion KF (derived/kf_radar+lidar+gnss.csv from scripts.fuse_ego; --radar-pose for the
-radar one), scripts.radar_tracking the integrated radar ego-velocity (integrate_ego).
-Tracking only needs the pose relative over a few seconds, so a slow drift of the pose does not hurt.
-
-State of a track: (x, y, vx, vy) over ground, start frame. CV model with white acceleration noise.
-Measurement of a detection (infofuse.moving.detect): z = (x, y, vr), with
-    vr = ux * vx + uy * vy            (radial speed over ground, u = direction radar -> object)
-which is linear in the state once u is rotated into the start frame: a plain KF, no EKF.
-Position covariance = Rot(yaw) @ position_cov @ Rot(yaw).T (radar pose errors included).
-A lidar detection (infofuse.lidar_moving.detect) is z = (x, y) only: the velocity then comes from
-the CV model. Radar and lidar are updated one after the other, each at its own time (sequential
-update): no need to match radar and lidar detections with each other first.
-
-Every step (one per radar group or lidar scan, also those without detections):
-1. predict all tracks;
-2. gate: squared Mahalanobis distance d2 = nu' S^-1 nu < chi2(GATE_PROB), 3 dof radar, 2 lidar;
-3. GNN: one detection per track at most, minimum total cost d2 + log det S
-   (scipy linear_sum_assignment); a pair outside the gate cannot be chosen;
-4. update the assigned tracks; a detection left over starts a tentative track, but not within
-   BIRTH_GAP of a confirmed one: that is another piece of the same object (the cart is 2.7 m long);
-5. management: a tentative track is confirmed after M_HITS hits in the last T_CONFIRM s, radar and
-   lidar hits counted together, and only once it has moved by MIN_MOVE: a wrong lidar strip on a
-   wall or a parked car stays where it is. Any track is deleted after T_DELETE s without a hit.
+Track state (x, y, vx, vy) over ground. Radar z = (x, y, vr) with vr = ux vx + uy vy, linear once u is
+rotated into the start frame; lidar z = (x, y). Radar and lidar are updated one after the other.
+Each step: predict; gate on d2 < chi2(GATE_PROB); GNN on cost d2 + log det S; update; a leftover
+detection starts a track unless within BIRTH_GAP of a confirmed one. A track is confirmed after M_HITS
+hits in T_CONFIRM s once it has moved MIN_MOVE, and deleted after T_DELETE s without a hit.
 """
 import numpy as np
 import pandas as pd
-from scipy.integrate import cumulative_trapezoid
 from scipy.optimize import linear_sum_assignment
 from scipy.stats import chi2
 
+from infofuse.geometry import pose_at, rot2d, to_world
+from infofuse.kf import update
 from infofuse.moving import position_cov
 
-Q_ACC = 1.0            # [m^2/s^3] white acceleration noise density (scooters speed up and turn)
-SIGMA_VR = 0.15        # [m/s] radial speed noise of a detection (median over the cluster)
-SIGMA_LIDAR = 0.3      # [m] lidar position: only the visible side of the object is measured
-GATE_PROB = 0.99       # gate: chi2 quantile, dof = length of z
-INIT_SIGMA_VR = 0.3    # [m/s] new track: speed along the line of sight = vr, this uncertain
-INIT_SIGMA_ACROSS = 3.0  # [m/s] new track: speed across the line of sight = 0, this uncertain (lidar: both axes)
-# Track management, chosen on the whole sequence with radar + lidar (scripts.fused_tracking).
-M_HITS, T_CONFIRM = 8, 1.0  # confirm after M_HITS hits in the last T_CONFIRM s (30 steps: 20 radar, 10 lidar)
-MIN_MOVE = 1.0         # [m] and only this far from where the track started
-BIRTH_GAP = 3.0        # [m] no new track this close to a confirmed one
-# 2.5 s bridges the 2 s gaps of a scooter crossing the line of sight (vr ~ 0); 1.5 s splits it.
-T_DELETE = 2.5         # [s] delete a track after this long without a hit
-NO_GATE = 1e6          # cost of a pair outside the gate
-
-
-def integrate_ego(ego):
-    """Pose (t, x, y, yaw) in the start frame from ego velocities (t, vx, vy, w), vehicle frame."""
-    t = ego["t"].to_numpy()
-    vx, vy, w = (ego[k].fillna(0.0).to_numpy() for k in ("vx", "vy", "w"))
-    yaw = cumulative_trapezoid(w, t, initial = 0)
-    c, s = np.cos(yaw), np.sin(yaw)
-    x = cumulative_trapezoid(c * vx - s * vy, t, initial = 0)
-    y = cumulative_trapezoid(s * vx + c * vy, t, initial = 0)
-    return pd.DataFrame({"t": t, "x": x, "y": y, "yaw": yaw})
-
-
-def pose_at(pose, t):
-    """(x, y, yaw) of the ego pose interpolated at time t."""
-    yaw = np.unwrap(pose["yaw"].to_numpy())
-    return (np.interp(t, pose["t"], pose["x"]), np.interp(t, pose["t"], pose["y"]),
-            np.interp(t, pose["t"], yaw))
-
-
-def rot(a):
-    c, s = np.cos(a), np.sin(a)
-    return np.array([[c, -s], [s, c]])
+Q_ACC = 1.0              # [m^2/s^3] white acceleration density
+SIGMA_VR = 0.15          # [m/s]
+SIGMA_LIDAR = 0.3        # [m]
+GATE_PROB = 0.99
+INIT_SIGMA_VR = 0.3      # [m/s] new track, along the line of sight
+INIT_SIGMA_ACROSS = 3.0  # [m/s] new track, across it (lidar: both axes)
+M_HITS, T_CONFIRM = 8, 1.0    # hits, [s]
+MIN_MOVE = 1.0           # [m]
+BIRTH_GAP = 3.0          # [m]
+T_DELETE = 2.5           # [s]
+NO_GATE = 1e6            # cost of a pair outside the gate
 
 
 def cv_model(dt):
@@ -84,18 +41,17 @@ def cv_model(dt):
 
 def to_start_frame(det, ego_pose):
     """Measurements of one group's detections in the start frame: list of (z, H, R)."""
-    px, py, yaw = ego_pose
-    Rz = rot(yaw)
+    Rz = rot2d(ego_pose[2])
     out = []
     for d in det.itertuples():
-        xy = np.array([px, py]) + Rz @ [d.x, d.y]
+        xy = to_world(ego_pose, d.x, d.y)
         u = Rz @ [d.ux, d.uy]
         H = np.zeros((3, 4))
         H[0, 0] = H[1, 1] = 1.0
         H[2, 2:] = u
         R = np.zeros((3, 3))
         R[:2, :2] = Rz @ position_cov(d.x, d.y, d.frac_radar8) @ Rz.T
-        # points spread over the cluster length: the mean can be anywhere on the object (uniform: L^2 / 12)
+        # cluster mean anywhere along the object: uniform, L^2 / 12
         sight = u / np.linalg.norm(u)
         R[:2, :2] += d.length**2 / 12 * np.outer(sight, sight)
         R[2, 2] = SIGMA_VR**2
@@ -105,13 +61,13 @@ def to_start_frame(det, ego_pose):
 
 def lidar_to_start_frame(det, ego_pose):
     """Measurements of one lidar scan's detections in the start frame: list of (z, H, R)."""
-    H, R, Rz = np.eye(2, 4), SIGMA_LIDAR**2 * np.eye(2), rot(ego_pose[2])
-    return [(np.array(ego_pose[:2]) + Rz @ [d.x, d.y], H, R) for d in det.itertuples()]
+    H, R = np.eye(2, 4), SIGMA_LIDAR**2 * np.eye(2)
+    return [(np.array(to_world(ego_pose, d.x, d.y)), H, R) for d in det.itertuples()]
 
 
 def new_track(z, H, R):
     """State and covariance of a track started from one measurement."""
-    if len(z) == 2:      # lidar: position only, speed 0 and very uncertain
+    if len(z) == 2:      # lidar
         P = np.diag([0.0, 0.0, INIT_SIGMA_ACROSS**2, INIT_SIGMA_ACROSS**2])
         P[:2, :2] = R
         return np.r_[z, 0.0, 0.0], P
@@ -139,25 +95,25 @@ def cost_matrix(tracks, meas):
     return cost, d2
 
 
-def update(tr, z, H, R):
-    S = H @ tr["P"] @ H.T + R
-    K = tr["P"] @ H.T @ np.linalg.inv(S)
-    tr["x"] = tr["x"] + K @ (z - H @ tr["x"])
-    tr["P"] = (np.eye(4) - K @ H) @ tr["P"]
-
-
 def by_step(times, det):
     """{step number: detections of that step}."""
     return dict(iter(det.groupby(np.searchsorted(times, det["t"] - 1e-3))))
 
 
-def run(times, pose, det, m_hits = M_HITS, t_confirm = T_CONFIRM, t_delete = T_DELETE,
-        lidar_times = (), lidar_det = None):
-    """Track over all step times (one per radar group). det: radar_detections table, its t on
-    the same clock as times. lidar_times, lidar_det: the same for the lidar (optional), already
-    on the radar clock. Returns one row per track and step: t id x y vx vy sx sy confirmed
-    hit d2 sensor (d2 = squared Mahalanobis distance of the assigned detection, NaN without a hit;
-    sensor = the one of this step)."""
+def track_spans(tracks):
+    """Per confirmed track id: first and last confirmed hit (min, max) and duration, longest first."""
+    span = tracks[tracks["confirmed"] & tracks["hit"]].groupby("id")["t"].agg(["min", "max"])
+    span["duration"] = span["max"] - span["min"]
+    return span.sort_values("duration", ascending=False)
+
+
+def run(times, pose, det, m_hits=M_HITS, t_confirm=T_CONFIRM, t_delete=T_DELETE,
+        lidar_times=(), lidar_det=None):
+    """Track over the radar step times, plus the lidar ones if lidar_det is given (all on the radar clock).
+
+    Returns one row per track and step: t id x y vx vy sx sy confirmed hit d2 sensor
+    (d2 of the assigned detection, NaN without a hit).
+    """
     steps = [(t, "radar", k) for k, t in enumerate(times)]
     tables, convert = {"radar": by_step(times, det)}, {"radar": to_start_frame, "lidar": lidar_to_start_frame}
     if lidar_det is not None:
@@ -179,7 +135,7 @@ def run(times, pose, det, m_hits = M_HITS, t_confirm = T_CONFIRM, t_delete = T_D
         for i, tr in enumerate(tracks):
             hit = i in assigned
             if hit:
-                update(tr, *meas[assigned[i][0]])
+                tr["x"], tr["P"], _, _ = update(tr["x"], tr["P"], *meas[assigned[i][0]])
                 tr["t_hit"] = t
             tr["hits"] = [h for h in tr["hits"] + [t] * hit if h > t - t_confirm]
             moved = np.hypot(*(tr["x"][:2] - tr["start"])) >= MIN_MOVE
@@ -199,5 +155,5 @@ def run(times, pose, det, m_hits = M_HITS, t_confirm = T_CONFIRM, t_delete = T_D
             rows.append((t, tr["id"], *tr["x"], *np.sqrt(np.diag(tr["P"])[:2]),
                          tr["confirmed"], tr["t_hit"] == t, tr["d2"], sensor))
         t_prev = t
-    return pd.DataFrame(rows, columns = ["t", "id", "x", "y", "vx", "vy", "sx", "sy",
+    return pd.DataFrame(rows, columns=["t", "id", "x", "y", "vx", "vy", "sx", "sy",
                                          "confirmed", "hit", "d2", "sensor"])

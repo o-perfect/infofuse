@@ -1,20 +1,10 @@
-"""Radar loading and sensor -> vehicle frame transform.
-
-Vehicle frame (from calibration PDF): origin at rear axle centre,
-x forward, y left, z up.
-
-Each radar point has x y z rcs doppler in its own sensor frame. Doppler is a
-radial speed along the line from that radar to the point, so besides the
-transformed position we also keep that line's direction (in vehicle frame) and
-which radar the point came from. RANSAC ego-velocity needs all three.
-Doppler sign: approaching static points are negative (see ego_velocity.py).
-"""
+"""Radar loading and sensor -> vehicle frame transform (origin rear axle, x forward, y left, z up)."""
 import numpy as np
 
 from infofuse.calibration import sensor_to_vehicle, transform_points
 from infofuse.paths import CALIBRATION
 
-# Folder name -> calibration name, from the calibration PDF (radarN.pcap).
+# folder name -> calibration name (calibration PDF)
 RADAR_NAMES = {
     "radar1": "RadarFrontLeft",
     "radar2": "RadarLeftFront",
@@ -50,15 +40,7 @@ def read_pcd_ascii(path) -> np.ndarray:
 
 
 def to_vehicle(points: np.ndarray, T: np.ndarray) -> dict:
-    """Transform one radar scan (x y z rcs doppler) to the vehicle frame.
-
-    Returns arrays of length N:
-      xyz      point position, vehicle frame
-      dir      unit vector radar -> point, vehicle frame
-      doppler  radial speed (unchanged, it is a scalar)
-      rcs
-      range    distance from the radar
-    """
+    """One radar scan (x y z rcs doppler) -> xyz, dir (unit radar -> point), doppler, rcs, range; vehicle frame."""
     p = points[:, :3]
     rng = np.linalg.norm(p, axis=1)
     unit = p / np.maximum(rng, 1e-9)[:, None]
@@ -72,12 +54,9 @@ def to_vehicle(points: np.ndarray, T: np.ndarray) -> dict:
 
 
 def load_radar_group(group: dict, extr: dict, radars=None) -> dict:
-    """Load all radars of one group (from sync.group_radar) into one point set.
+    """The radars of one group_radar() group in one point set (default all 8, missing ones skipped).
 
-    radars: folder names to use (default all 8); radars missing from the group are skipped.
-    Same arrays as to_vehicle(), concatenated, plus:
-      sensor   radar number 1..8 for each point
-      origin   that radar's position in vehicle frame (needed when the car turns)
+    Same arrays as to_vehicle(), plus sensor (radar number) and origin (radar position) per point.
     """
     parts = []
     for folder in sorted(RADAR_NAMES if radars is None else radars):

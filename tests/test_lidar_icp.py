@@ -3,8 +3,10 @@ import numpy as np
 import pytest
 
 from infofuse.lidar import group_lidar
-from infofuse.lidar_icp import icp, integrate, load_scan, move, prepare, velocities
-from infofuse.paths import DATA, LIDAR_NPY
+from infofuse.geometry import integrate, move
+from infofuse.lidar_icp import icp, load_scan, prepare, velocities
+from infofuse.paths import LIDAR_NPY
+from infofuse.sync import build_index
 
 MOTION = np.array([0.10, -0.02, np.deg2rad(2)])
 
@@ -15,11 +17,11 @@ def inverse(motion):
 
 
 def check_motion(fit):
-    np.testing.assert_allclose(fit["motion"][:2], MOTION[:2], rtol = 0, atol = 0.01)
+    np.testing.assert_allclose(fit["motion"][:2], MOTION[:2], rtol=0, atol=0.01)
     assert abs(fit["motion"][2] - MOTION[2]) < np.deg2rad(0.05)
 
 
-def room(rng, n = 6000):
+def room(rng, n=6000):
     """Random points on the 4 walls of a 20 x 12 m room, so two calls share no point."""
     wall, u = rng.integers(0, 4, n), rng.uniform(-1, 1, n)
     cloud = np.zeros((n, 6))
@@ -39,11 +41,9 @@ def test_icp_recovers_known_motion_in_a_room():
     assert fit["inlier_ratio"] > 0.9 and fit["min_eig"] > 0
 
 
-@pytest.mark.skipif(not (LIDAR_NPY / "lidar0").exists(), reason = "needs the real data")
+@pytest.mark.skipif(not (LIDAR_NPY / "lidar0").exists(), reason="needs the real data")
 def test_icp_recovers_known_motion_on_a_real_scan():
-    from sync import build_index
-
-    scan = load_scan(group_lidar(build_index(DATA))[400])
+    scan = load_scan(group_lidar(build_index())[400])
     moved = {**scan, "xyz": move(scan["xyz"], inverse(MOTION))}
     check_motion(icp(moved, scan))
 
@@ -58,6 +58,6 @@ def test_icp_without_overlap_gives_nan():
 def test_integrate_square_and_velocities():
     step = [1.0, 0.0, np.pi / 2]    # 1 m forward, then 90 deg left
     poses = integrate([step] * 4)
-    np.testing.assert_allclose(poses[:, :2], [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]], atol = 1e-12)
+    np.testing.assert_allclose(poses[:, :2], [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]], atol=1e-12)
     np.testing.assert_allclose(poses[-1, 2], 2 * np.pi)
     np.testing.assert_allclose(velocities([step], [0.0, 0.5]), [[2, 0, np.pi]])

@@ -1,20 +1,14 @@
-"""Time handling for the 2024-12-05 sequence.
+"""Measurement index and clock offsets for the 2024-12-05 sequence.
 
-Step 2: build_index() lists every measurement (radar scan, lidar scan,
-        GNSS row) sorted by time, without loading any point clouds.
-Step 3: estimate_offset() finds a clock offset between two sensors by
-        comparing their speed curves.
-
-All sensors use Unix time:
-  radar filenames  = ns   (1733386108330967040.pcd)
-  lidar filenames  = s    (1733386108.500441.pcd)
-  GNSS TimeStamp   = s    (1733386108.48)
-Times are kept as int ns for sorting, plus float seconds since start (t).
+Radar file names are Unix ns, lidar file names and GNSS TimeStamp Unix s. Times are kept as int ns
+for sorting, plus float s since the first measurement (t).
 """
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from infofuse.paths import DATA
 
 
 def _sec_str_to_ns(s: str) -> int:
@@ -23,12 +17,8 @@ def _sec_str_to_ns(s: str) -> int:
     return int(sec) * 10**9 + int((frac + "000000000")[:9])
 
 
-def build_index(data_dir="data") -> pd.DataFrame:
-    """One row per measurement, sorted by time.
-
-    Columns: t_ns, t (s since first measurement), sensor, path, gnss_row.
-    sensor is 'radar1'..'radar8', 'lidar0'..'lidar2' or 'gnss'.
-    """
+def build_index(data_dir=DATA) -> pd.DataFrame:
+    """One row per measurement, sorted by time: t_ns, t, sensor ('radar1', 'lidar0', 'gnss', ...), path, gnss_row."""
     data_dir = Path(data_dir)
     rows = []
 
@@ -51,7 +41,7 @@ def build_index(data_dir="data") -> pd.DataFrame:
     return idx
 
 
-def load_gnss(data_dir="data") -> pd.DataFrame:
+def load_gnss(data_dir=DATA) -> pd.DataFrame:
     """GNSS table with clean column names, t_ns, and a 'fix' flag."""
     path = Path(data_dir) / "20241205160828_GNSS.txt"
     df = pd.read_csv(path, skipinitialspace=True, dtype={"TimeStamp (s)": str})
@@ -61,36 +51,34 @@ def load_gnss(data_dir="data") -> pd.DataFrame:
     return df
 
 
-def group_radar(idx: pd.DataFrame, ref="radar1", window=0.025) -> list[dict]:
-    """Group the 8 radars into cycles for 'all radars together' RANSAC.
+def group_scans(idx: pd.DataFrame, prefix: str, ref: str, window: float) -> list[dict]:
+    """For each scan of ref, the closest scan of every `prefix*` sensor within +-window [s].
 
-    For each scan of the reference radar, take the closest scan of every other
-    radar within +-window seconds. Returns a list of {'t': ..., 'radar3': path, ...}.
-    At 20 Hz the scans in a group are at most ~25 ms apart, which is fine for
-    ego-velocity (the car barely changes speed in that time).
+    Returns a list of {'t': t of ref, 'radar3': path, ...}.
     """
-    radar = idx[idx["sensor"].str.startswith("radar")]
-    by_sensor = {s: g[["t", "path"]].to_numpy() for s, g in radar.groupby("sensor")}
+    scans = {s: (g["t"].to_numpy(float), g["path"].to_numpy())
+             for s, g in idx.groupby("sensor") if s.startswith(prefix)}
     groups = []
-    for t_ref, p_ref in by_sensor[ref]:
-        g = {"t": float(t_ref), ref: p_ref}
-        for s, arr in by_sensor.items():
-            if s == ref:
-                continue
-            ts = arr[:, 0].astype(float)
-            k = int(np.argmin(np.abs(ts - t_ref)))
-            if abs(ts[k] - t_ref) <= window:
-                g[s] = arr[k, 1]
-        groups.append(g)
+    for t_ref in scans[ref][0]:
+        group = {"t": float(t_ref)}
+        for sensor, (t, paths) in scans.items():
+            offset = np.abs(t - t_ref)
+            k = offset.argmin()
+            if offset[k] <= window:
+                group[sensor] = paths[k]
+        groups.append(group)
     return groups
 
 
-def estimate_offset(t_a, v_a, t_b, v_b, max_lag=1.0, step=0.01):
-    """Clock offset of sensor B relative to sensor A, from speed curves.
+def group_radar(idx: pd.DataFrame, ref="radar1", window=0.025) -> list[dict]:
+    """The 8 radars grouped into cycles for 'all radars together' RANSAC."""
+    return group_scans(idx, "radar", ref, window)
 
-    Returns (offset, lags, scores). Adding `offset` to B's timestamps lines B
-    up with A. Needs some speed changes in the data (start, stop, braking);
-    at constant speed the peak is flat and the result means nothing.
+
+def estimate_offset(t_a, v_a, t_b, v_b, max_lag=1.0, step=0.01):
+    """Offset to add to B's times to line B up with A, from speed curves. Returns (offset, lags, scores).
+
+    Needs speed changes in the data: at constant speed the peak is flat.
     """
     t_a, v_a, t_b, v_b = map(np.asarray, (t_a, v_a, t_b, v_b))
     lo = max(t_a.min(), t_b.min()) + max_lag
@@ -107,5 +95,5 @@ def estimate_offset(t_a, v_a, t_b, v_b, max_lag=1.0, step=0.01):
 if __name__ == "__main__":
     import sys
 
-    idx = build_index(sys.argv[1] if len(sys.argv) > 1 else "data")
+    idx = build_index(sys.argv[1] if len(sys.argv) > 1 else DATA)
     print(idx.groupby("sensor")["t"].agg(["count", "min", "max"]).round(2))

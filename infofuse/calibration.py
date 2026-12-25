@@ -7,9 +7,9 @@ from scipy.spatial.transform import Rotation
 from infofuse.paths import CALIBRATION
 
 
-def sensor_to_vehicle(kind, name, path = CALIBRATION):
+def sensor_to_vehicle(kind, name, path=CALIBRATION):
     """4x4 transform of one sensor, e.g. sensor_to_vehicle("lidar", "LidarInnoFront")."""
-    with open(path, encoding = "utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         sensors = json.load(f)[kind]
     extrinsic = next(s for s in sensors if s["name"] == name)["extrinsic_param"]
     T = np.eye(4)

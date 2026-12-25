@@ -28,10 +28,10 @@ if __name__ == "__main__":
     for lidar in range(3):
         files, _ = frame_files(lidar, LIDAR_PCD, ".pcd")
         out_dir = LIDAR_NPY / f"lidar{lidar}"
-        out_dir.mkdir(parents = True, exist_ok = True)
+        out_dir.mkdir(parents=True, exist_ok=True)
         jobs = [(f, out_dir / f"{f.stem}.npy") for f in files]
         with ProcessPoolExecutor(N_WORKERS) as pool:
-            counts = [c for c in pool.map(convert, jobs, chunksize = 8) if c]
-        before, after = np.sum(counts, axis = 0) if counts else (0, 0)
+            counts = [c for c in pool.map(convert, jobs, chunksize=8) if c]
+        before, after = np.sum(counts, axis=0) if counts else (0, 0)
         dropped = f", {100 * (1 - after / before):.1f} % second returns dropped" if counts else ""
         print(f"lidar{lidar}: {len(counts)} converted, {len(files) - len(counts)} skipped{dropped}")

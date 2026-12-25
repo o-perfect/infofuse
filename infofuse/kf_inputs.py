@@ -1,21 +1,22 @@
 """Radar, lidar and GNSS measurements in one time-sorted table for infofuse.kf.run().
 
-Times are seconds since the first measurement of build_index(), the same t as radar_ego.csv and
-lidar_odom.csv. The radar is the time reference; LAG is subtracted from the other sensors' times
-(both found by speed cross-correlation against the radar, see README "Known data issues"):
-- lidar 0.14 s: on the ICP velocities stamped at t_mid. If lidar_odom.csv has
-  no t_mid column, t is used (~9 ms earlier, within the accuracy of the lag).
-- GNSS 0.36 s: found on the speed; assumed to hold for the position too.
+Times in s since the first build_index() measurement; LAG (README, known data issues) puts the
+lidar and GNSS on the radar clock.
 """
 import pandas as pd
 
 from infofuse.gnss import load_gnss_local
-from infofuse.paths import DATA
+from infofuse.paths import DATA, LIDAR_ODOM, RADAR_EGO
+from infofuse.sync import build_index
 
 LAG = {"radar": 0.0, "lidar": 0.14, "gnss": 0.36}    # [s] subtracted from the sensor's t
-RADAR = DATA / "derived" / "radar_ego.csv"
-LIDAR = DATA / "derived" / "lidar_odom.csv"
 COLUMNS = ["t", "sensor", "z1", "z2"]
+
+
+def lidar_time(odom, lags=True):
+    """Time the lidar ICP velocities refer to (t_mid, else t), on the radar clock if lags."""
+    t = odom["t_mid"].fillna(odom["t"]) if "t_mid" in odom else odom["t"]
+    return t - LAG["lidar"] if lags else t
 
 
 def velocity_rows(df, sensor, t_col="t"):
@@ -39,11 +40,8 @@ def merge(parts, lags=True):
     return meas.sort_values("t", kind="stable").reset_index(drop=True)
 
 
-def load_measurements(lags=True, data_dir=DATA, radar=RADAR, lidar=LIDAR):
-    """All three sensors. Needs radar_ego.csv (scripts.radar_ego) and lidar_odom.csv
-    (scripts.lidar_odometry)."""
-    from sync import build_index
-
+def load_measurements(lags=True, data_dir=DATA, radar=RADAR_EGO, lidar=LIDAR_ODOM):
+    """All three sensors, from radar_ego.csv and lidar_odom.csv."""
     lidar_df = pd.read_csv(lidar)
     t0_ns = int(build_index(data_dir)["t_ns"].iloc[0])
     parts = [velocity_rows(pd.read_csv(radar), "radar"),
