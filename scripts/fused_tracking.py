@@ -23,7 +23,7 @@ if "--radar-pose" in sys.argv:
     pose = integrate_ego(ego)
 else:
     # one row per measurement: keep the last one of each time
-    pose = pd.read_csv(DERIVED / "kf_radar+lidar+gnss.csv")[["t", "x", "y", "yaw"]].drop_duplicates("t", keep = "last")
+    pose = pd.read_csv(DERIVED / "kf_radar+lidar+gnss.csv")[["t", "x", "y", "yaw"]].drop_duplicates("t", keep="last")
 print("ego pose:", "radar" if "--radar-pose" in sys.argv else "KF radar + lidar + GNSS")
 radar = pd.read_csv(RADAR_DET)
 lidar = pd.read_csv(LIDAR_DET)
@@ -34,9 +34,9 @@ runs = {"radar": run(times, pose, radar),
         "radar+lidar": run(times, pose, radar, **with_lidar)}
 
 rows = []
-fig, axes = plt.subplots(1, 3, figsize = (20, 7), sharex = True, sharey = True)
+fig, axes = plt.subplots(1, 3, figsize=(20, 7), sharex=True, sharey=True)
 for ax, (name, tracks) in zip(axes, runs.items()):
-    tracks.to_csv(DERIVED / f"tracks_{name}.csv", index = False, float_format = "%.4f")
+    tracks.to_csv(DERIVED / f"tracks_{name}.csv", index=False, float_format="%.4f")
     hits = tracks[tracks["confirmed"] & tracks["hit"]]
     span = track_spans(tracks)
     long_hits = hits[hits["id"].isin(span.index[span["duration"] >= LONG])]
@@ -50,15 +50,15 @@ for ax, (name, tracks) in zip(axes, runs.items()):
     for n, k in enumerate(span.index):
         m = hits["id"] == k
         top = n < len(PALETTE)
-        ax.plot(hits["t"][m], dist[m], lw = 2 if top else 1, color = PALETTE[n] if top else "#999999",
-                label = f"track {k} ({span.loc[k, 'duration']:.0f} s)" if top else None)
-    ax.set_title(name, loc = "left")
+        ax.plot(hits["t"][m], dist[m], lw=2 if top else 1, color=PALETTE[n] if top else "#999999",
+                label=f"track {k} ({span.loc[k, 'duration']:.0f} s)" if top else None)
+    ax.set_title(name, loc="left")
     ax.set_xlabel("time (s)")
     style(ax)
-    ax.legend(frameon = False, fontsize = 8)
+    ax.legend(frameon=False, fontsize=8)
 axes[0].set_ylabel("distance from the car (m)")
 fig.tight_layout()
 save(fig, "fused_tracking.png")
 table = pd.DataFrame(rows)
-table.to_csv(DERIVED / "tracking_compare.csv", index = False, float_format = "%.3f")
-print(table.round(2).to_string(index = False))
+table.to_csv(DERIVED / "tracking_compare.csv", index=False, float_format="%.3f")
+print(table.round(2).to_string(index=False))

@@ -38,7 +38,7 @@ def load(k):
         cloud = merge_scan(groups[k])
         cache[k] = cloud, [range_image(cloud[cloud[:, LIDAR_ID] == i, :3], o) for i, o in enumerate(origins)]
         if len(cache) > KEEP:
-            cache.popitem(last = False)
+            cache.popitem(last=False)
     return cache[k]
 
 
@@ -64,21 +64,21 @@ for k in range(len(groups)):
     table.insert(0, "t", steps[-1])
     tables.append(table)
     if k % 100 == 0:
-        print(f"  scan {k} / {len(groups)}", flush = True)
-det = pd.concat(tables, ignore_index = True)
-det.to_csv(LIDAR_DET, index = False, float_format = "%.4f")
-pd.DataFrame({"t": steps}).to_csv(LIDAR_STEPS, index = False, float_format = "%.4f")
+        print(f"  scan {k} / {len(groups)}", flush=True)
+det = pd.concat(tables, ignore_index=True)
+det.to_csv(LIDAR_DET, index=False, float_format="%.4f")
+pd.DataFrame({"t": steps}).to_csv(LIDAR_STEPS, index=False, float_format="%.4f")
 print(f"{len(det)} detections in {det['t'].nunique()} of {len(steps)} scans, saved {LIDAR_DET}")
 
-fig, ax = plt.subplots(figsize = (12, 6))
+fig, ax = plt.subplots(figsize=(12, 6))
 if RADAR_DET.exists():
     radar = pd.read_csv(RADAR_DET)
-    ax.scatter(radar["t"], np.hypot(radar["x"], radar["y"]), s = 10, color = PALETTE[3], label = "radar")
-ax.scatter(det["t"], np.hypot(det["x"], det["y"]), s = 5, color = PALETTE[0], label = "lidar")
+    ax.scatter(radar["t"], np.hypot(radar["x"], radar["y"]), s=10, color=PALETTE[3], label="radar")
+ax.scatter(det["t"], np.hypot(det["x"], det["y"]), s=5, color=PALETTE[0], label="lidar")
 ax.set_xlabel("time (s)")
 ax.set_ylabel("distance from the car (m)")
-ax.set_title("Moving objects seen by the lidars and by the radars", loc = "left")
+ax.set_title("Moving objects seen by the lidars and by the radars", loc="left")
 style(ax)
-ax.legend(frameon = False)
+ax.legend(frameon=False)
 fig.tight_layout()
 save(fig, "lidar_moving.png")

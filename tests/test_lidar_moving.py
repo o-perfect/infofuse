@@ -7,19 +7,19 @@ ORIGIN = np.array([1.0, 0.0, 0.8])
 GROUND = -0.33
 
 
-def scan(box_xy, pose = (0.0, 0.0, 0.0)):
+def scan(box_xy, pose=(0.0, 0.0, 0.0)):
     """Points (vehicle frame) of a wall at x = 20 m, the ground and a 0.6 x 0.6 x 1.7 m box."""
     az, el = np.meshgrid(np.radians(np.arange(-50, 50, 0.2)), np.radians(np.arange(-15, 10, 0.2)))
     d = np.column_stack([(np.cos(el) * np.cos(az)).ravel(), (np.cos(el) * np.sin(az)).ravel(), np.sin(el).ravel()])
     c, s = np.cos(pose[2]), np.sin(pose[2])
     R = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
     o, w = R @ ORIGIN + [pose[0], pose[1], 0], d @ R.T
-    with np.errstate(divide = "ignore", invalid = "ignore"):
+    with np.errstate(divide="ignore", invalid="ignore"):
         wall = np.where(w[:, 0] > 0, (20 - o[0]) / w[:, 0], np.inf)
         ground = np.where(w[:, 2] < 0, (GROUND - o[2]) / w[:, 2], np.inf)
         low = (np.array([*np.subtract(box_xy, 0.3), GROUND]) - o) / w
         high = (np.array([*np.add(box_xy, 0.3), GROUND + 1.7]) - o) / w
-    near, far = np.minimum(low, high).max(axis = 1), np.maximum(low, high).min(axis = 1)
+    near, far = np.minimum(low, high).max(axis=1), np.maximum(low, high).min(axis=1)
     box = np.where((near < far) & (near > 0), near, np.inf)
     return ORIGIN + d * np.minimum(np.minimum(wall, ground), box)[:, None]
 
@@ -43,7 +43,7 @@ def test_crossing_object_is_found_at_its_position():
     assert len(table) == 1 and (labels >= 0).sum() == table["n_pts"][0]
     c, s = np.cos(p1[2]), np.sin(p1[2])
     true = np.array([c * 8 + s * 2, -s * 8 + c * 2])
-    np.testing.assert_allclose(table[["x", "y"]].to_numpy()[0], true, atol = 0.35)
+    np.testing.assert_allclose(table[["x", "y"]].to_numpy()[0], true, atol=0.35)
 
 
 def test_object_driving_away_needs_the_later_scan():

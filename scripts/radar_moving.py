@@ -34,31 +34,31 @@ for group, motion in zip(groups, ego[["vx", "vy", "w"]].to_numpy()):
     table, _ = detect(load_radar_group(group, extr), motion)
     table.insert(0, "t", group["t"])
     tables.append(table)
-det = pd.concat(tables, ignore_index = True)
-det.to_csv(RADAR_DET, index = False, float_format = "%.4f")
+det = pd.concat(tables, ignore_index=True)
+det.to_csv(RADAR_DET, index=False, float_format="%.4f")
 print(f"{len(det)} detections in {det['t'].nunique()} of {len(groups)} radar groups, "
       f"max {det.groupby('t').size().max()} per group")
 print(f"saved {RADAR_DET}")
 
 has_odom = LIDAR_ODOM.exists()
-fig, ax = plt.subplots(1, 1 + has_odom, figsize = (8 + 7 * has_odom, 7), squeeze = False)
+fig, ax = plt.subplots(1, 1 + has_odom, figsize=(8 + 7 * has_odom, 7), squeeze=False)
 ax = ax[0]
-h = ax[0].scatter(det["t"], np.hypot(det["x"], det["y"]), c = det["vr"], s = 8,
-                  cmap = "coolwarm", vmin = -VR_LIM, vmax = VR_LIM)
-fig.colorbar(h, ax = ax[0], label = "radial speed over ground (m/s, away +)")
+h = ax[0].scatter(det["t"], np.hypot(det["x"], det["y"]), c=det["vr"], s=8,
+                  cmap="coolwarm", vmin=-VR_LIM, vmax=VR_LIM)
+fig.colorbar(h, ax=ax[0], label="radial speed over ground (m/s, away +)")
 ax[0].set_xlabel("time (s)")
 ax[0].set_ylabel("distance from the car (m)")
-ax[0].set_title("Moving objects seen by the radars", loc = "left")
+ax[0].set_title("Moving objects seen by the radars", loc="left")
 if has_odom:
     odom = pd.read_csv(LIDAR_ODOM)
     x, y = to_start_frame(det, odom)
-    h = ax[1].scatter(x, y, c = det["t"], s = 8, cmap = "viridis")
-    fig.colorbar(h, ax = ax[1], label = "time (s)")
-    ax[1].plot(odom["x"], odom["y"], color = INK, lw = 2, label = "our car (lidar ICP)")
+    h = ax[1].scatter(x, y, c=det["t"], s=8, cmap="viridis")
+    fig.colorbar(h, ax=ax[1], label="time (s)")
+    ax[1].plot(odom["x"], odom["y"], color=INK, lw=2, label="our car (lidar ICP)")
     ax[1].set_aspect("equal")
     ax[1].set_xlabel("x (m, start frame)")
     ax[1].set_ylabel("y (m)")
-    ax[1].legend(frameon = False)
+    ax[1].legend(frameon=False)
 for a in ax:
     style(a)
 fig.tight_layout()

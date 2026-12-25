@@ -104,11 +104,11 @@ def track_spans(tracks):
     """Per confirmed track id: first and last confirmed hit (min, max) and duration, longest first."""
     span = tracks[tracks["confirmed"] & tracks["hit"]].groupby("id")["t"].agg(["min", "max"])
     span["duration"] = span["max"] - span["min"]
-    return span.sort_values("duration", ascending = False)
+    return span.sort_values("duration", ascending=False)
 
 
-def run(times, pose, det, m_hits = M_HITS, t_confirm = T_CONFIRM, t_delete = T_DELETE,
-        lidar_times = (), lidar_det = None):
+def run(times, pose, det, m_hits=M_HITS, t_confirm=T_CONFIRM, t_delete=T_DELETE,
+        lidar_times=(), lidar_det=None):
     """Track over the radar step times, plus the lidar ones if lidar_det is given (all on the radar clock).
 
     Returns one row per track and step: t id x y vx vy sx sy confirmed hit d2 sensor
@@ -155,5 +155,5 @@ def run(times, pose, det, m_hits = M_HITS, t_confirm = T_CONFIRM, t_delete = T_D
             rows.append((t, tr["id"], *tr["x"], *np.sqrt(np.diag(tr["P"])[:2]),
                          tr["confirmed"], tr["t_hit"] == t, tr["d2"], sensor))
         t_prev = t
-    return pd.DataFrame(rows, columns = ["t", "id", "x", "y", "vx", "vy", "sx", "sy",
+    return pd.DataFrame(rows, columns=["t", "id", "x", "y", "vx", "vy", "sx", "sy",
                                          "confirmed", "hit", "d2", "sensor"])

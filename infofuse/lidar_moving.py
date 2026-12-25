@@ -28,7 +28,7 @@ N_AZ, N_EL = int(360 / CELL), int(180 / CELL)
 def direction_cells(xyz, origin):
     """Range image cell (row, column) and range of points seen from origin."""
     d = xyz - origin
-    r = np.linalg.norm(d, axis = 1)
+    r = np.linalg.norm(d, axis=1)
     az = np.degrees(np.arctan2(d[:, 1], d[:, 0]))
     el = np.degrees(np.arcsin(np.clip(d[:, 2] / np.maximum(r, 1e-9), -1, 1)))
     return (((el + 90) / CELL).astype(int).clip(0, N_EL - 1), ((az + 180) / CELL).astype(int) % N_AZ), r
@@ -39,7 +39,7 @@ def range_image(xyz, origin):
     cells, r = direction_cells(xyz, origin)
     image = np.full((N_EL, N_AZ), np.inf)
     np.minimum.at(image, cells, r)
-    nearest = minimum_filter(image, 3, mode = ("nearest", "wrap"))
+    nearest = minimum_filter(image, 3, mode=("nearest", "wrap"))
     return np.where(np.isfinite(image), nearest, np.nan)
 
 
@@ -66,14 +66,14 @@ def detect(xyz, moving):
     labels, rows = np.full(len(xyz), -1), []
     idx = np.flatnonzero(moving)
     if len(idx) >= MIN_POINTS:
-        found = DBSCAN(eps = EPS, min_samples = MIN_POINTS).fit_predict(xyz[idx, :2])
+        found = DBSCAN(eps=EPS, min_samples=MIN_POINTS).fit_predict(xyz[idx, :2])
         for k in range(found.max() + 1):
             i = idx[found == k]
-            low, high = xyz[i].min(axis = 0), xyz[i].max(axis = 0)
+            low, high = xyz[i].min(axis=0), xyz[i].max(axis=0)
             size = high - low
-            share = len(i) / np.all((xyz >= low) & (xyz <= high), axis = 1).sum()
+            share = len(i) / np.all((xyz >= low) & (xyz <= high), axis=1).sum()
             if max(size[:2]) > MAX_SIZE or size[2] < MIN_TALL or share < MIN_SHARE:
                 continue
             labels[i] = len(rows)
             rows.append((*(low + high)[:2] / 2, len(i), *size, share))
-    return pd.DataFrame(rows, columns = ["x", "y", "n_pts", "length", "width", "tall", "share"], dtype = float), labels
+    return pd.DataFrame(rows, columns=["x", "y", "n_pts", "length", "width", "tall", "share"], dtype=float), labels

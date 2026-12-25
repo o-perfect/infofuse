@@ -19,15 +19,15 @@ INLIER = 0.1                  # [m] for the reported inlier ratio
 MIN_CORR = 100                # fewer = failed match
 
 
-def normals(xyz, k = K_NORMAL):
+def normals(xyz, k=K_NORMAL):
     """Unit normals and curvature (0 flat, 1/3 scattered) from PCA on the k nearest neighbours."""
-    _, idx = cKDTree(xyz).query(xyz, k = k, workers = -1)
-    near = xyz[idx] - xyz[idx].mean(axis = 1, keepdims = True)
+    _, idx = cKDTree(xyz).query(xyz, k=k, workers=-1)
+    near = xyz[idx] - xyz[idx].mean(axis=1, keepdims=True)
     values, axes = np.linalg.eigh(np.einsum("nki,nkj->nij", near, near))
-    return axes[:, :, 0], values[:, 0] / np.maximum(values.sum(axis = 1), 1e-12)
+    return axes[:, :, 0], values[:, 0] / np.maximum(values.sum(axis=1), 1e-12)
 
 
-def prepare(cloud, min_range = MIN_RANGE, max_curvature = MAX_CURVATURE):
+def prepare(cloud, min_range=MIN_RANGE, max_curvature=MAX_CURVATURE):
     """Clean merged cloud -> dict with xyz, normal, lidar_id, t (Unix s) and KD-tree, ready for icp()."""
     cloud = cloud[np.hypot(cloud[:, 0], cloud[:, 1]) > min_range]
     n, curvature = normals(cloud[:, :3])
@@ -37,7 +37,7 @@ def prepare(cloud, min_range = MIN_RANGE, max_curvature = MAX_CURVATURE):
             "tree": cKDTree(xyz)}
 
 
-def load_scan(group, max_range = MAX_RANGE, voxel = VOXEL, min_range = MIN_RANGE):
+def load_scan(group, max_range=MAX_RANGE, voxel=VOXEL, min_range=MIN_RANGE):
     """One element of group_lidar() -> prepared scan."""
     return prepare(clean_scan(merge_scan(group), max_range, voxel), min_range)
 
@@ -45,10 +45,10 @@ def load_scan(group, max_range = MAX_RANGE, voxel = VOXEL, min_range = MIN_RANGE
 def match(source, target, motion, max_dist):
     """Nearest neighbours. Returns source indices, moved points, normals and residuals."""
     p = move(source["xyz"], motion)
-    d, j = target["tree"].query(p, distance_upper_bound = max_dist, workers = -1)
+    d, j = target["tree"].query(p, distance_upper_bound=max_dist, workers=-1)
     i = np.flatnonzero(np.isfinite(d))
     p, n = p[i], target["normal"][j[i]]
-    return i, p, n, np.sum(n * (p - target["xyz"][j[i]]), axis = 1)
+    return i, p, n, np.sum(n * (p - target["xyz"][j[i]]), axis=1)
 
 
 def normal_equations(p, n, r):
@@ -58,7 +58,7 @@ def normal_equations(p, n, r):
     return J.T @ (w[:, None] * J), J.T @ (w * r), w
 
 
-def icp(source, target, guess = (0, 0, 0)):
+def icp(source, target, guess=(0, 0, 0)):
     """Motion (tx, ty, yaw) that moves source onto target, both from prepare()."""
     motion = np.array(guess, float)
     last = len(MAX_DIST) - 1

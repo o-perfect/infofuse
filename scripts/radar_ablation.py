@@ -43,7 +43,7 @@ def metrics(ego, lidar):
             "failed_groups": int(ego["w"].isna().sum())}
 
 
-odom = pd.read_csv(LIDAR_ODOM).dropna(subset = ["w"])
+odom = pd.read_csv(LIDAR_ODOM).dropna(subset=["w"])
 lidar = pd.DataFrame({"t": lidar_time(odom), "w": odom["w"], "dyaw": odom["dyaw"]})
 
 groups, extr = group_radar(build_index()), radar_extrinsics()
@@ -55,29 +55,29 @@ rows.append({"config": "lidar ICP", "yaw_total_deg": np.rad2deg(lidar["dyaw"].su
              "yaw_turn_deg": np.rad2deg(lidar["dyaw"][turn].sum()),
              "w_std_still_rad_s": lidar["w"][window(lidar["t"], *STILL)].std()})
 table = pd.DataFrame(rows)
-table.to_csv(OUT, index = False, float_format = "%.5f")
-print(table.round(4).to_string(index = False))
+table.to_csv(OUT, index=False, float_format="%.5f")
+print(table.round(4).to_string(index=False))
 print(f"saved {OUT}")
 
-plt.figure(figsize = (10, 5.5))
+plt.figure(figsize=(10, 5.5))
 ends = {}
 for name, ego in runs.items():
     t = ego["t"].to_numpy()
-    yaw = np.rad2deg(cumulative_trapezoid(ego["w"].fillna(0.0), t, initial = 0))
-    plt.plot(t, yaw, color = COLORS[name], lw = 2, label = name)
+    yaw = np.rad2deg(cumulative_trapezoid(ego["w"].fillna(0.0), t, initial=0))
+    plt.plot(t, yaw, color=COLORS[name], lw=2, label=name)
     ends[name] = (t[-1], yaw[-1])
 yaw_l = np.rad2deg(np.cumsum(lidar["dyaw"]))
-plt.plot(lidar["t"], yaw_l, color = COLORS["lidar ICP"], lw = 2, label = "lidar ICP (time - 0.14 s)")
+plt.plot(lidar["t"], yaw_l, color=COLORS["lidar ICP"], lw=2, label="lidar ICP (time - 0.14 s)")
 ends["lidar ICP"] = (lidar["t"].iloc[-1], yaw_l.iloc[-1])
 for name, (x, y) in ends.items():
-    plt.text(x + 0.6, y, f"{y:.1f}°", color = INK, va = "center", fontsize = 10)
-plt.axvspan(*TURN, color = "#efefef", zorder = 0)
-plt.text(np.mean(TURN), -8, "turn (4-20 s)", ha = "center", color = INK_2, fontsize = 9)
+    plt.text(x + 0.6, y, f"{y:.1f}°", color=INK, va="center", fontsize=10)
+plt.axvspan(*TURN, color="#efefef", zorder=0)
+plt.text(np.mean(TURN), -8, "turn (4-20 s)", ha="center", color=INK_2, fontsize=9)
 plt.xlim(0, max(x for x, _ in ends.values()) + 5)
 plt.xlabel("time (s)")
 plt.ylabel("integrated yaw (deg, left +)")
-plt.title("Radar yaw with calibration.json as is: radar1-8 vs radar1-7", loc = "left")
+plt.title("Radar yaw with calibration.json as is: radar1-8 vs radar1-7", loc="left")
 style(plt.gca())
-plt.legend(frameon = False, loc = "upper right")
+plt.legend(frameon=False, loc="upper right")
 plt.tight_layout()
 save(plt.gcf(), "radar_ablation.png")

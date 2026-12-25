@@ -40,7 +40,7 @@ def cluster(xy, residual):
     if len(xy) < MIN_POINTS:
         return np.full(len(xy), -1)
     features = np.c_[xy, VR_WEIGHT * residual]
-    return DBSCAN(eps = EPS, min_samples = MIN_POINTS).fit_predict(features)
+    return DBSCAN(eps=EPS, min_samples=MIN_POINTS).fit_predict(features)
 
 
 def cut_tail(distance):
@@ -85,13 +85,13 @@ def detect(pts, ego):
     xy, labels = pts["xyz"][:, :2], np.full(len(residual), -1)
     found = cluster(xy[moving], residual[moving])
     rows = []
-    for k in range(found.max(initial = -1) + 1):
+    for k in range(found.max(initial=-1) + 1):
         i = moving[found == k]
-        i = i[cut_tail(np.linalg.norm(xy[i], axis = 1))]
+        i = i[cut_tail(np.linalg.norm(xy[i], axis=1))]
         if len(i) < MIN_POINTS:
             continue
-        x, y = xy[i].mean(axis = 0)
-        ux, uy = pts["dir"][i, :2].mean(axis = 0)
+        x, y = xy[i].mean(axis=0)
+        ux, uy = pts["dir"][i, :2].mean(axis=0)
         sight = np.array([x, y]) / np.hypot(x, y)
         across = np.array([-sight[1], sight[0]])
         labels[i] = len(rows)
@@ -100,7 +100,7 @@ def detect(pts, ego):
                      "width": np.ptp(xy[i] @ across), "rcs": pts["rcs"][i].max(),
                      "frac_radar8": np.mean(pts["sensor"][i] == 8)})
     columns = ["x", "y", "vr", "ux", "uy", "n_pts", "length", "width", "rcs", "frac_radar8"]
-    table = pd.DataFrame(rows, columns = columns, dtype = float)
+    table = pd.DataFrame(rows, columns=columns, dtype=float)
     keep = drop_ghosts(table)
     new = np.append(np.where(keep, np.cumsum(keep) - 1, -1), -1)    # last entry: label -1 stays -1
-    return table[keep].reset_index(drop = True), new[labels]
+    return table[keep].reset_index(drop=True), new[labels]

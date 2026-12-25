@@ -27,7 +27,7 @@ def read_pcd(path):
                 if values != ["ascii"]:
                     raise ValueError(f"{path}: expected ASCII data, got {values}")
                 break
-        points = np.loadtxt(f, ndmin = 2)
+        points = np.loadtxt(f, ndmin=2)
     if points.shape != (n_points, len(PCD_FIELDS)):
         raise ValueError(f"{path}: expected {n_points} points, got shape {points.shape}")
     return points
@@ -40,9 +40,9 @@ def compact(points):
     return out[points[:, PCD_FIELDS.index("is_2nd_return")] == 0].astype(np.float32)
 
 
-def frame_files(lidar, root = LIDAR_NPY, suffix = ".npy"):
+def frame_files(lidar, root=LIDAR_NPY, suffix=".npy"):
     """Files and Unix start times [s] of one lidar, sorted by time."""
-    files = sorted((root / f"lidar{lidar}").glob(f"*{suffix}"), key = lambda f: float(f.stem))
+    files = sorted((root / f"lidar{lidar}").glob(f"*{suffix}"), key=lambda f: float(f.stem))
     if not files:
         raise FileNotFoundError(f"no {suffix} files for lidar{lidar} in {root}")
     return files, np.array([float(f.stem) for f in files])
@@ -56,7 +56,7 @@ def load_vehicle_frame(path, lidar):
     return points
 
 
-def group_lidar(idx, ref = "lidar0", window = 0.05):
+def group_lidar(idx, ref="lidar0", window=0.05):
     """group_scans() for the 3 lidars, with paths to the converted .npy files."""
     return [{k: v if k == "t" else LIDAR_NPY / k / f"{Path(v).stem}.npy" for k, v in g.items()}
             for g in group_scans(idx, "lidar", ref, window)]

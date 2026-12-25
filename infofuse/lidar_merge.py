@@ -38,29 +38,29 @@ def merge_scan(group):
     return np.vstack(clouds) if clouds else np.empty((0, 6))
 
 
-def crop_range(points, max_range = MAX_RANGE):
+def crop_range(points, max_range=MAX_RANGE):
     """Keep points within a horizontal distance from the rear axle."""
     return points[np.hypot(points[:, X], points[:, Y]) < max_range]
 
 
-def crop_ego(points, box = EGO_BOX):
+def crop_ego(points, box=EGO_BOX):
     """Drop points inside the box occupied by the vehicle itself."""
     low, high = np.array(box).T
-    inside = np.all((points[:, :3] >= low) & (points[:, :3] <= high), axis = 1)
+    inside = np.all((points[:, :3] >= low) & (points[:, :3] <= high), axis=1)
     return points[~inside]
 
 
-def fit_ground(points, n_iter = 100, seed = 0):
+def fit_ground(points, n_iter=100, seed=0):
     """RANSAC plane z = a x + b y + c from points near GROUND_Z (not car roofs). Returns (a, b, c), flat if none."""
     near = np.hypot(points[:, X], points[:, Y]) < GROUND_FIT_RANGE
     xyz = points[near & (np.abs(points[:, Z] - GROUND_Z) < GROUND_BAND), :3]
     rng = np.random.default_rng(seed)
     if len(xyz) > GROUND_FIT_POINTS:
-        xyz = xyz[rng.choice(len(xyz), GROUND_FIT_POINTS, replace = False)]
+        xyz = xyz[rng.choice(len(xyz), GROUND_FIT_POINTS, replace=False)]
     A, z = np.column_stack([xyz[:, :2], np.ones(len(xyz))]), xyz[:, 2]
     best = np.zeros(len(xyz), bool)
     for _ in range(n_iter if len(xyz) >= 3 else 0):
-        k = rng.choice(len(xyz), 3, replace = False)
+        k = rng.choice(len(xyz), 3, replace=False)
         if abs(np.linalg.det(A[k])) < 1e-3:
             continue
         plane = np.linalg.solve(A[k], z[k])
@@ -72,7 +72,7 @@ def fit_ground(points, n_iter = 100, seed = 0):
     if best.sum() < 3:
         warnings.warn(f"no ground plane found, using z = {GROUND_Z} m")
         return np.array([0.0, 0.0, GROUND_Z])
-    return np.linalg.lstsq(A[best], z[best], rcond = None)[0]
+    return np.linalg.lstsq(A[best], z[best], rcond=None)[0]
 
 
 def height(points, plane):
@@ -80,23 +80,23 @@ def height(points, plane):
     return points[:, Z] - points[:, :2] @ plane[:2] - plane[2]
 
 
-def remove_ground(points, margin = GROUND_MARGIN, plane = None):
+def remove_ground(points, margin=GROUND_MARGIN, plane=None):
     """Drop points lower than margin above the ground plane. Returns (points, plane)."""
     plane = fit_ground(points) if plane is None else plane
     return points[height(points, plane) > margin], plane
 
 
-def voxel_downsample(points, voxel = VOXEL):
+def voxel_downsample(points, voxel=VOXEL):
     """Keep the first point of each voxel, so t, intensity and lidar_id stay those of a real point."""
     if len(points) == 0:
         return points
     cell = np.floor(points[:, :3] / voxel).astype(np.int64)
-    cell -= cell.min(axis = 0)
-    key = np.ravel_multi_index(cell.T, cell.max(axis = 0) + 1)
-    return points[np.sort(np.unique(key, return_index = True)[1])]
+    cell -= cell.min(axis=0)
+    key = np.ravel_multi_index(cell.T, cell.max(axis=0) + 1)
+    return points[np.sort(np.unique(key, return_index=True)[1])]
 
 
-def clean_scan(points, max_range = MAX_RANGE, voxel = VOXEL):
+def clean_scan(points, max_range=MAX_RANGE, voxel=VOXEL):
     """Range + ego crop, ground removal and voxel grid."""
     points, _ = remove_ground(crop_ego(crop_range(points, max_range)))
     return voxel_downsample(points, voxel)

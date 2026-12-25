@@ -46,7 +46,7 @@ def run(groups):
         previous, guess = scan, fit["motion"]    # constant velocity guess
         fits.append(fit)
         if k % 100 == 0:
-            print(f"  scan {k} / {len(groups) - 1}", flush = True)
+            print(f"  scan {k} / {len(groups) - 1}", flush=True)
     steps, t_scan = np.array([f["motion"] for f in fits]), np.array(t_scan)
     std = np.array([np.sqrt(np.diag(f["cov"])) for f in fits]) / np.diff(t_scan)[:, None]
     first = lambda v: np.append(np.nan, v)    # first row = start pose, no motion measured yet
@@ -63,7 +63,7 @@ def compute():
     start = time.perf_counter()
     odom, residuals = run(groups)
     print(f"time per scan: {(time.perf_counter() - start) / len(groups):.2f} s")
-    residuals.to_csv(RESIDUALS, index = False)
+    residuals.to_csv(RESIDUALS, index=False)
     return odom
 
 
@@ -72,17 +72,17 @@ odom = cached_csv(LIDAR_ODOM, compute, "--force" in sys.argv)
 residuals, radar = pd.read_csv(RESIDUALS), pd.read_csv(RADAR_EGO)
 
 radar = radar[(radar["t"] >= odom["t"].iloc[0]) & (radar["t"] <= odom["t"].iloc[-1])]
-radar_pose = integrate_ego(radar.dropna(subset = ["vx", "w"]))[["x", "y", "yaw"]].to_numpy()
+radar_pose = integrate_ego(radar.dropna(subset=["vx", "w"]))[["x", "y", "yaw"]].to_numpy()
 
-moving = odom.dropna(subset = ["vx"])
+moving = odom.dropna(subset=["vx"])
 print(f"t_mid - t: median {1e3 * np.median(moving['t_mid'] - moving['t']):+.1f} ms")
 for c in ("vx", "w"):
     found = []
     for start in np.arange(moving["t"].iloc[0], moving["t"].iloc[-1] - OFFSET_WINDOW / 2, OFFSET_WINDOW):
         part = moving[moving["t"].between(start, start + OFFSET_WINDOW)]
-        offset, _, scores = estimate_offset(radar["t"], radar[c], part["t_mid"], part[c], max_lag = 0.5, step = 0.005)
+        offset, _, scores = estimate_offset(radar["t"], radar[c], part["t_mid"], part[c], max_lag=0.5, step=0.005)
         found.append(f"{start:.0f}s: {offset:+.3f} ({scores.max():.2f})")
-    offset, _, scores = estimate_offset(radar["t"], radar[c], moving["t_mid"], moving[c], max_lag = 0.5, step = 0.005)
+    offset, _, scores = estimate_offset(radar["t"], radar[c], moving["t_mid"], moving[c], max_lag=0.5, step=0.005)
     print(f"time to add to lidar t_mid to match radar, {c}: {offset:+.3f} s (corr {scores.max():.3f}); "
           f"per {OFFSET_WINDOW:.0f} s window: " + ", ".join(found))
 
@@ -90,29 +90,29 @@ diff = {c: odom[c] - np.interp(odom["t_mid"], radar["t"], radar[c]) for c in ("v
 for c, unit in (("vx", "m/s"), ("vy", "m/s"), ("w", "rad/s")):
     print(f"{c:2s} lidar - radar: RMSE {np.sqrt(np.mean(diff[c]**2)):.4f}, mean {diff[c].mean():+.4f} {unit}")
 for name, pose in (("lidar", odom[["x", "y", "yaw"]].to_numpy()), ("radar", radar_pose)):
-    length = np.hypot(*np.diff(pose[:, :2], axis = 0).T).sum()
+    length = np.hypot(*np.diff(pose[:, :2], axis=0).T).sum()
     print(f"{name}: path {length:.2f} m, yaw {np.rad2deg(pose[-1, 2]):+.2f} deg, end ({pose[-1, 0]:.2f}, {pose[-1, 1]:.2f}) m")
 flag = (odom["min_eig"] < LOW_EIG * odom["min_eig"].median()) | (odom["rmse"] > HIGH_RMSE * odom["rmse"].median())
 print(f"rmse median {odom['rmse'].median():.3f} max {odom['rmse'].max():.3f} m, "
       f"min_eig median {odom['min_eig'].median():.0f} min {odom['min_eig'].min():.0f}, {flag.sum()} flagged scans")
-print(odom.loc[flag, ["t", "vx", "vy", "w", "rmse", "min_eig"]].round(3).to_string(index = False) if flag.any() else "")
+print(odom.loc[flag, ["t", "vx", "vy", "w", "rmse", "min_eig"]].round(3).to_string(index=False) if flag.any() else "")
 print(f"point-to-plane residuals per lidar, {TURN[0]}-{TURN[1]} s:")
 for i, r in residuals[residuals["t"].between(*TURN)].groupby("lidar"):
-    print(f"  lidar{i}: mean {1e3 * np.average(r['mean'], weights = r['n']):+.2f} mm, "
-          f"rms {1e3 * np.sqrt(np.average(r['rms']**2, weights = r['n'])):.1f} mm, {r['n'].mean():.0f} points")
+    print(f"  lidar{i}: mean {1e3 * np.average(r['mean'], weights=r['n']):+.2f} mm, "
+          f"rms {1e3 * np.sqrt(np.average(r['rms']**2, weights=r['n'])):.1f} mm, {r['n'].mean():.0f} points")
 
 cloud = []
 for k in range(0, len(groups), MAP_STEP):
     xyz = move(load_scan(groups[k])["xyz"], odom.loc[k, ["x", "y", "yaw"]].to_numpy(float))
     cloud.append(xyz[(xyz[:, 2] > MAP_HEIGHT[0]) & (xyz[:, 2] < MAP_HEIGHT[1])])
 cloud = np.vstack(cloud)
-plt.figure(figsize = (17, 8.5))
+plt.figure(figsize=(17, 8.5))
 for panel, margin in ((1, 25), (2, 2)):
     plt.subplot(1, 2, panel)
-    plt.plot(cloud[:, 0], cloud[:, 1], ".", color = "0.55", markersize = 0.4 if panel == 1 else 1)
-    plt.plot(radar_pose[:, 0], radar_pose[:, 1], color = RADAR_C, label = "radar dead reckoning")
-    plt.plot(odom["x"], odom["y"], color = LIDAR_C, label = "lidar ICP")
-    plt.plot(0, 0, "ko", markersize = 5, label = "start")
+    plt.plot(cloud[:, 0], cloud[:, 1], ".", color="0.55", markersize=0.4 if panel == 1 else 1)
+    plt.plot(radar_pose[:, 0], radar_pose[:, 1], color=RADAR_C, label="radar dead reckoning")
+    plt.plot(odom["x"], odom["y"], color=LIDAR_C, label="lidar ICP")
+    plt.plot(0, 0, "ko", markersize=5, label="start")
     plt.gca().set_aspect("equal")
     plt.xlim(odom["x"].min() - margin, odom["x"].max() + margin)
     plt.ylim(odom["y"].min() - margin, odom["y"].max() + margin)
@@ -123,17 +123,17 @@ for panel, margin in ((1, 25), (2, 2)):
 plt.tight_layout()
 save(plt.gcf(), "lidar_icp_traj.png", dpi=130)
 
-plt.figure(figsize = (12, 9))
+plt.figure(figsize=(12, 9))
 for panel, c, scale, unit in ((1, "vx", 1, "m/s"), (3, "w", np.rad2deg(1), "deg/s")):
     plt.subplot(4, 1, panel)
-    plt.plot(radar["t"], scale * radar[c], color = RADAR_C, linewidth = 1, label = "radar")
-    plt.plot(odom["t_mid"], scale * odom[c], color = LIDAR_C, linewidth = 1, label = "lidar ICP")
+    plt.plot(radar["t"], scale * radar[c], color=RADAR_C, linewidth=1, label="radar")
+    plt.plot(odom["t_mid"], scale * odom[c], color=LIDAR_C, linewidth=1, label="lidar ICP")
     plt.ylabel(f"{c} [{unit}]")
     style(plt.gca())
-    plt.legend(loc = "upper right")
+    plt.legend(loc="upper right")
     plt.subplot(4, 1, panel + 1)
-    plt.plot(odom["t_mid"], scale * diff[c], color = "0.4", linewidth = 1)
-    plt.axhline(0, color = "k", linewidth = 0.5)
+    plt.plot(odom["t_mid"], scale * diff[c], color="0.4", linewidth=1)
+    plt.axhline(0, color="k", linewidth=0.5)
     plt.ylabel(f"lidar - radar [{unit}]")
     style(plt.gca())
 plt.xlabel("time [s]")

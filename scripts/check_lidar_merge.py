@@ -39,14 +39,14 @@ def run_steps(group):
 
 
 def per_lidar(cloud):
-    return np.bincount(cloud[:, LIDAR_ID].astype(int), minlength = 3)
+    return np.bincount(cloud[:, LIDAR_ID].astype(int), minlength=3)
 
 
 def print_seams(cloud):
     """Overlap between lidar pairs (nearest neighbour) and ground height seen by each lidar."""
     parts = [cloud[cloud[:, LIDAR_ID] == i] for i in range(3)]
     for a, b in ((0, 1), (0, 2), (1, 2)):
-        d, _ = cKDTree(parts[a][:, :3]).query(parts[b][:, :3], distance_upper_bound = SEAM_DIST)
+        d, _ = cKDTree(parts[a][:, :3]).query(parts[b][:, :3], distance_upper_bound=SEAM_DIST)
         d = d[np.isfinite(d)]
         median = f", median NN {np.median(d):.2f} m" if len(d) else ""
         print(f"  seam lidar{a}-lidar{b}: {len(d)} points closer than {SEAM_DIST} m{median}")
@@ -56,17 +56,17 @@ def print_seams(cloud):
 def plot_top(cloud, title):
     for i in range(3):
         m = cloud[:, LIDAR_ID] == i
-        plt.plot(cloud[m, 0], cloud[m, 1], ".", markersize = 0.6, color = COLORS[i])
-        plt.plot([], [], "o", color = COLORS[i], label = f"lidar{i} {LIDAR_NAMES[i]}")
+        plt.plot(cloud[m, 0], cloud[m, 1], ".", markersize=0.6, color=COLORS[i])
+        plt.plot([], [], "o", color=COLORS[i], label=f"lidar{i} {LIDAR_NAMES[i]}")
     (x0, x1), (y0, y1), _ = EGO_BOX
-    plt.plot([x0, x1, x1, x0, x0], [y0, y0, y1, y1, y0], "k-", linewidth = 1, label = "ego box")
+    plt.plot([x0, x1, x1, x0, x0], [y0, y0, y1, y1, y0], "k-", linewidth=1, label="ego box")
     plt.gca().set_aspect("equal")
     plt.xlim(-PLOT_RANGE, PLOT_RANGE)
     plt.ylim(-PLOT_RANGE, PLOT_RANGE)
     plt.xlabel("x forward [m]")
     plt.ylabel("y left [m]")
     plt.title(title)
-    plt.legend(loc = "upper right", markerscale = 0.7, fontsize = 8)
+    plt.legend(loc="upper right", markerscale=0.7, fontsize=8)
 
 
 def check_all(groups):
@@ -85,7 +85,7 @@ def check_all(groups):
     tilt = np.rad2deg(np.arctan(np.hypot(planes[:, 0], planes[:, 1])))
     print(f"  ground z at rear axle: median {np.median(planes[:, 2]):+.3f} m, range "
           f"{planes[:, 2].min():+.3f}..{planes[:, 2].max():+.3f}; tilt max {tilt.max():.2f} deg")
-    total = 1e3 * np.sum(seconds, axis = 1)
+    total = 1e3 * np.sum(seconds, axis=1)
     print(f"  time per scan: median {np.median(total):.0f} ms, max {total.max():.0f} ms")
 
 
@@ -100,7 +100,7 @@ for name, t in TIMES.items():
     print(f"  total {1e3 * sum(seconds):.0f} ms, ground z at rear axle {plane[2]:+.3f} m")
     print_seams(clouds[0])
 
-    plt.figure(figsize = (15, 7.5))
+    plt.figure(figsize=(15, 7.5))
     plt.subplot(1, 2, 1)
     plot_top(clouds[0], f"merged, {name}, t = {group['t']:.1f} s, {len(clouds[0])} points")
     plt.subplot(1, 2, 2)

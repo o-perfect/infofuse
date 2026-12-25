@@ -39,11 +39,11 @@ for part, (start, end) in PARTS.items():
             state[config] = scan, fit["motion"]
             rows.append((part, *config, *(fit["motion"] / (t - t_last) - reference), seconds, len(scan["xyz"])))
         t_last = t
-        print(f"{part} {t:.1f} s", flush = True)
+        print(f"{part} {t:.1f} s", flush=True)
 
 KEYS = ["voxel", "max_range", "min_range", "max_curvature"]
 names = ["part", *KEYS, "vx", "vy", "w", "seconds", "points"]
-errors = pd.DataFrame(rows, columns = names)
+errors = pd.DataFrame(rows, columns=names)
 table = []
 for config, e in errors.groupby(KEYS):
     row = dict(zip(KEYS, config))
@@ -54,5 +54,5 @@ for config, e in errors.groupby(KEYS):
         row[f"bias_vx_{part}"] = p["vx"].mean()
     table.append({**row, "seconds": e["seconds"].mean(), "points": e["points"].mean()})
 table = pd.DataFrame(table)
-table.round(5).to_csv(DERIVED / "lidar_icp_sweep.csv", index = False)
-print(table.round(4).to_string(index = False))
+table.round(5).to_csv(DERIVED / "lidar_icp_sweep.csv", index=False)
+print(table.round(4).to_string(index=False))
