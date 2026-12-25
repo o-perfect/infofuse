@@ -4,3 +4,4 @@ pandas
 matplotlib
 pytest
 scikit-learn
+opencv-python
