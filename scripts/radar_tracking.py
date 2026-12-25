@@ -11,14 +11,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from infofuse.paths import DERIVED, FIGURES, RADAR_DET, RADAR_EGO
+from infofuse.paths import DERIVED, RADAR_DET, RADAR_EGO
 from infofuse.geometry import integrate_ego, pose_at, to_world
+from infofuse.plotting import INK, MUTED, PALETTE, save, style
 from infofuse.tracking import M_HITS, T_CONFIRM, T_DELETE, run
 
 SETTINGS = [(6, 0.5, 1.5), (6, 0.5, 2.5), (8, 1.0, 1.5), (8, 1.0, 2.5)]   # (hits, in seconds, deletion time)
 LONG = 5.0          # [s] confirmed for at least this long: "long" track, used for the NIS
 SHORT = 2.0         # [s] confirmed tracks shorter than this are probably ghosts
-COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 
 
 def summary(tracks):
@@ -66,18 +66,18 @@ last_hit = tracks[tracks["hit"]].groupby("id")["t"].max()
 conf = tracks[tracks["confirmed"] & (tracks["t"] <= tracks["id"].map(last_hit))]   # no coasting tail
 cx, cy, _ = pose_at(pose, conf["t"])
 dist = np.hypot(conf["x"] - cx, conf["y"] - cy)
-top = list(span.index[:len(COLORS)])
+top = list(span.index[:len(PALETTE)])
 fig, ax = plt.subplots(1, 2, figsize = (15, 7))
-ax[0].scatter(det["t"], np.hypot(det["x"], det["y"]), s = 4, color = "#c8c8c8", label = "detections")
-ax[1].scatter(*to_world(pose_at(pose, det["t"]), det["x"], det["y"]), s = 4, color = "#c8c8c8")
+ax[0].scatter(det["t"], np.hypot(det["x"], det["y"]), s = 4, color = MUTED, label = "detections")
+ax[1].scatter(*to_world(pose_at(pose, det["t"]), det["x"], det["y"]), s = 4, color = MUTED)
 for k in span.index:
     m = (conf["id"] == k).to_numpy()
     color, lw, label = ("#666666", 1, None)
     if k in top:
-        color, lw, label = COLORS[top.index(k)], 2, f"track {k} ({span.loc[k, 'duration']:.0f} s)"
+        color, lw, label = PALETTE[top.index(k)], 2, f"track {k} ({span.loc[k, 'duration']:.0f} s)"
     ax[0].plot(conf["t"][m], dist[m], color = color, lw = lw, label = label)
     ax[1].plot(conf["x"][m], conf["y"][m], color = color, lw = lw)
-ax[1].plot(pose["x"], pose["y"], color = "#191919", lw = 2.5, label = "our car (radar pose)")
+ax[1].plot(pose["x"], pose["y"], color = INK, lw = 2.5, label = "our car (radar pose)")
 ax[0].set_xlabel("time (s)")
 ax[0].set_ylabel("distance from the car (m)")
 ax[0].set_title(f"Confirmed radar tracks, {M_HITS} hits in {T_CONFIRM} s, delete after {T_DELETE} s", loc = "left")
@@ -87,9 +87,6 @@ ax[1].set_xlabel("x (m, start frame)")
 ax[1].set_ylabel("y (m)")
 ax[1].legend(frameon = False, loc = "upper left")
 for a in ax:
-    a.grid(color = "#e5e5e5", lw = 0.8)
-    a.set_axisbelow(True)
+    style(a)
 fig.tight_layout()
-FIGURES.mkdir(parents = True, exist_ok = True)
-fig.savefig(FIGURES / "radar_tracking.png", dpi = 120)
-print(f"saved {FIGURES / 'radar_tracking.png'}")
+save(fig, "radar_tracking.png")

@@ -16,7 +16,8 @@ import pandas as pd
 from infofuse.kf import ODOMETRY, SENSORS, fit_rigid_2d, run
 from infofuse.kf_inputs import load_measurements
 from infofuse.geometry import integrate_ego, to_world
-from infofuse.paths import DERIVED, FIGURES, LIDAR_ODOM, RADAR_EGO
+from infofuse.paths import DERIVED, LIDAR_ODOM, RADAR_EGO
+from infofuse.plotting import save, style
 
 ELLIPSE_EVERY = 5.0      # [s] between 2-sigma position ellipses
 COLORS = {"kf": "k", "radar": "tab:blue", "lidar": "tab:orange", "gnss": "tab:green"}
@@ -34,6 +35,7 @@ if out.attrs["frame"] == "gnss":                       # GNSS frame -> start fra
     out["yaw"] += align["gnss_theta"]
     print("GNSS only: moved into the start frame with the all-sensor GNSS alignment")
 out.to_csv(DERIVED / f"kf_{tag}.csv", index=False)
+print(f"saved kf_{tag}.csv")
 
 # === reference tracks in the start frame ===
 gnss = meas[meas["sensor"] == "gnss"].copy()
@@ -96,10 +98,8 @@ for i, (col, raw, scale, label) in enumerate(panels):
         a.plot(m["t"], scale * m[raw], color=COLORS[s], lw=0.8, alpha=0.7, label=s if col != "yaw" else f"{s} dead reckoning")
     a.plot(out["t"], scale * out[col], color=COLORS["kf"], lw=1.2, label="KF")
     a.set_ylabel(label)
-    a.grid(color="0.9")
+    style(a)
     a.legend(loc="lower left", fontsize=8)
 a.set_xlabel("time [s]")
 fig.tight_layout()
-FIGURES.mkdir(parents=True, exist_ok=True)
-fig.savefig(FIGURES / f"kf_{tag}.png", dpi=120)
-print(f"saved kf_{tag}.csv, figures/kf_{tag}.png")
+save(fig, f"kf_{tag}.png")

@@ -18,7 +18,8 @@ from infofuse.kf_inputs import LAG
 from infofuse.lidar import LIDAR_NAMES, group_lidar
 from infofuse.lidar_merge import LIDAR_ID, crop_ego, fit_ground, merge_scan, voxel_downsample
 from infofuse.lidar_moving import HEIGHT, MAX_RANGE, REF_DT, detect, range_image, seen_through, to_reference
-from infofuse.paths import FIGURES, LIDAR_DET, LIDAR_ODOM, LIDAR_STEPS, RADAR_DET
+from infofuse.paths import LIDAR_DET, LIDAR_ODOM, LIDAR_STEPS, RADAR_DET
+from infofuse.plotting import PALETTE, save, style
 from infofuse.sync import build_index
 
 HALF_SCAN = 0.05         # [s] file name = first point, a scan lasts ~0.1 s
@@ -78,15 +79,12 @@ print(f"{len(det)} detections in {det['t'].nunique()} of {len(steps)} scans, sav
 fig, ax = plt.subplots(figsize = (12, 6))
 if RADAR_DET.exists():
     radar = pd.read_csv(RADAR_DET)
-    ax.scatter(radar["t"], np.hypot(radar["x"], radar["y"]), s = 10, color = "#f2a600", label = "radar")
-ax.scatter(det["t"], np.hypot(det["x"], det["y"]), s = 5, color = "#257de0", label = "lidar")
+    ax.scatter(radar["t"], np.hypot(radar["x"], radar["y"]), s = 10, color = PALETTE[3], label = "radar")
+ax.scatter(det["t"], np.hypot(det["x"], det["y"]), s = 5, color = PALETTE[0], label = "lidar")
 ax.set_xlabel("time (s)")
 ax.set_ylabel("distance from the car (m)")
 ax.set_title("Moving objects seen by the lidars and by the radars", loc = "left")
-ax.grid(color = "#e5e5e5", lw = 0.8)
-ax.set_axisbelow(True)
+style(ax)
 ax.legend(frameon = False)
 fig.tight_layout()
-FIGURES.mkdir(parents = True, exist_ok = True)
-fig.savefig(FIGURES / "lidar_moving.png", dpi = 120)
-print(f"saved {FIGURES / 'lidar_moving.png'}")
+save(fig, "lidar_moving.png")

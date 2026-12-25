@@ -13,12 +13,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from infofuse.paths import DERIVED, FIGURES, LIDAR_DET, LIDAR_STEPS, RADAR_DET, RADAR_EGO
+from infofuse.paths import DERIVED, LIDAR_DET, LIDAR_STEPS, RADAR_DET, RADAR_EGO
 from infofuse.geometry import integrate_ego, pose_at
+from infofuse.plotting import PALETTE, save, style
 from infofuse.tracking import run
 
 LONG, SHORT = 5.0, 2.0      # [s] long tracks; confirmed tracks shorter than SHORT are probably ghosts
-COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 
 ego = pd.read_csv(RADAR_EGO)
 times = ego["t"].to_numpy()
@@ -54,17 +54,16 @@ for ax, (name, tracks) in zip(axes, runs.items()):
     dist = np.hypot(hits["x"] - cx, hits["y"] - cy)
     for n, k in enumerate(span.index):
         m = hits["id"] == k
-        top = n < len(COLORS)
-        ax.plot(hits["t"][m], dist[m], lw = 2 if top else 1, color = COLORS[n] if top else "#999999",
+        top = n < len(PALETTE)
+        ax.plot(hits["t"][m], dist[m], lw = 2 if top else 1, color = PALETTE[n] if top else "#999999",
                 label = f"track {k} ({span.loc[k, 'duration']:.0f} s)" if top else None)
     ax.set_title(name, loc = "left")
     ax.set_xlabel("time (s)")
-    ax.grid(color = "#e5e5e5", lw = 0.8)
+    style(ax)
     ax.legend(frameon = False, fontsize = 8)
 axes[0].set_ylabel("distance from the car (m)")
 fig.tight_layout()
-FIGURES.mkdir(parents = True, exist_ok = True)
-fig.savefig(FIGURES / "fused_tracking.png", dpi = 120)
+save(fig, "fused_tracking.png")
 table = pd.DataFrame(rows)
 table.to_csv(DERIVED / "tracking_compare.csv", index = False, float_format = "%.3f")
 print(table.round(2).to_string(index = False))

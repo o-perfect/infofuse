@@ -11,7 +11,8 @@ import pandas as pd
 
 from infofuse.geometry import to_world
 from infofuse.moving import detect
-from infofuse.paths import FIGURES, LIDAR_ODOM, RADAR_DET, RADAR_EGO
+from infofuse.paths import LIDAR_ODOM, RADAR_DET, RADAR_EGO
+from infofuse.plotting import INK, save, style
 from infofuse.radar import load_radar_group, radar_extrinsics
 from infofuse.sync import build_index, group_radar
 
@@ -57,15 +58,12 @@ if has_odom:
     x, y = to_start_frame(det, odom)
     h = ax[1].scatter(x, y, c = det["t"], s = 8, cmap = "viridis")
     fig.colorbar(h, ax = ax[1], label = "time (s)")
-    ax[1].plot(odom["x"], odom["y"], color = "#191919", lw = 2, label = "our car (lidar ICP)")
+    ax[1].plot(odom["x"], odom["y"], color = INK, lw = 2, label = "our car (lidar ICP)")
     ax[1].set_aspect("equal")
     ax[1].set_xlabel("x (m, start frame)")
     ax[1].set_ylabel("y (m)")
     ax[1].legend(frameon = False)
 for a in ax:
-    a.grid(color = "#e5e5e5", lw = 0.8)
-    a.set_axisbelow(True)
+    style(a)
 fig.tight_layout()
-FIGURES.mkdir(parents = True, exist_ok = True)
-fig.savefig(FIGURES / "radar_moving.png", dpi = 120)
-print(f"saved {FIGURES / 'radar_moving.png'}")
+save(fig, "radar_moving.png")

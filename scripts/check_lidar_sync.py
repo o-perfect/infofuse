@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from infofuse.lidar import LIDAR_NAMES, group_lidar, load_vehicle_frame
-from infofuse.paths import FIGURES
+from infofuse.plotting import save, style
 from infofuse.sync import build_index
 
 PLOT_TIME = 30.0    # [s] after the first measurement
@@ -35,7 +35,7 @@ for i in (1, 2):
 plt.yscale("symlog", linthresh = 2)
 plt.xlabel("time [s]")
 plt.ylabel("start offset [ms]")
-plt.grid(color = "0.9")
+style(plt.gca())
 plt.legend()
 plt.subplot(1, 2, 2)
 for i in range(3):
@@ -51,6 +51,4 @@ plt.ylabel("y left [m]")
 plt.title(f"vehicle frame, t = {t_ref[k]:.1f} s")
 plt.legend(loc = "upper right")
 plt.tight_layout()
-FIGURES.mkdir(parents = True, exist_ok = True)
-plt.savefig(FIGURES / "lidar_sync.png", dpi = 130)
-print(f"saved {FIGURES / 'lidar_sync.png'}")
+save(plt.gcf(), "lidar_sync.png", dpi=130)

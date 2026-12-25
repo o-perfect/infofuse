@@ -12,7 +12,7 @@ from scipy.spatial import cKDTree
 from infofuse.lidar import LIDAR_NAMES, group_lidar
 from infofuse.lidar_merge import (EGO_BOX, LIDAR_ID, T, crop_ego, crop_range, fit_ground, merge_scan,
                                   remove_ground, voxel_downsample)
-from infofuse.paths import FIGURES
+from infofuse.plotting import save
 from infofuse.sync import build_index
 
 TIMES = {"standing": 2.0, "turning": 15.0, "straight": 40.0}    # [s] after the first measurement
@@ -94,7 +94,6 @@ def check_all(groups):
 
 groups = group_lidar(build_index())
 t_groups = np.array([g["t"] for g in groups])
-FIGURES.mkdir(parents = True, exist_ok = True)
 for name, t in TIMES.items():
     group = groups[np.argmin(np.abs(t_groups - t))]
     clouds, seconds, plane = run_steps(group)
@@ -110,9 +109,8 @@ for name, t in TIMES.items():
     plt.subplot(1, 2, 2)
     plot_top(clouds[-1], f"cleaned, {len(clouds[-1])} points")
     plt.tight_layout()
-    plt.savefig(FIGURES / f"lidar_merge_{name}.png", dpi = 130)
+    save(plt.gcf(), f"lidar_merge_{name}.png", dpi=130)
     plt.close()
-    print(f"  saved {FIGURES / f'lidar_merge_{name}.png'}")
 
 if "--all" in sys.argv:
     check_all(groups)

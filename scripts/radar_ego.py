@@ -11,13 +11,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from infofuse.ego_velocity import estimate_all
-from infofuse.paths import FIGURES, RADAR_EGO, cached_csv
+from infofuse.paths import RADAR_EGO, cached_csv
+from infofuse.plotting import PALETTE, save, style
 from infofuse.radar import radar_extrinsics
 from infofuse.sync import build_index, estimate_offset, group_radar, load_gnss
 
 YAW_OK = 20.0          # [s] GNSS heading jumps around before this (README)
 SMOOTH = 0.5           # [s] window for the yaw-rate comparison
-RADAR_C, GNSS_C = "#257de0", "#f47230"
+RADAR_C, GNSS_C = PALETTE[:2]
 
 idx = build_index()
 ego = cached_csv(RADAR_EGO, lambda: estimate_all(group_radar(idx), radar_extrinsics()), "--force" in sys.argv)
@@ -63,8 +64,6 @@ for a in ax[:2]:
     a.set_xlabel("time (s)")
     a.legend(frameon=False, loc="lower right")
 for a in ax:
-    a.grid(color="#e5e5e5", lw=0.8)
+    style(a)
 fig.tight_layout()
-FIGURES.mkdir(parents=True, exist_ok=True)
-fig.savefig(FIGURES / "radar_ego.png", dpi=120)
-print(f"saved {FIGURES / 'radar_ego.png'}")
+save(fig, "radar_ego.png")

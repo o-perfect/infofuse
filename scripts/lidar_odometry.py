@@ -14,7 +14,8 @@ import pandas as pd
 from infofuse.lidar import FIRST_SCAN, group_lidar
 from infofuse.geometry import integrate, integrate_ego, move
 from infofuse.lidar_icp import icp, load_scan, scan_time, velocities
-from infofuse.paths import DERIVED, FIGURES, LIDAR_ODOM, RADAR_EGO, cached_csv
+from infofuse.paths import DERIVED, LIDAR_ODOM, RADAR_EGO, cached_csv
+from infofuse.plotting import save, style
 from infofuse.sync import build_index, estimate_offset
 
 RESIDUALS = DERIVED / "lidar_icp_residuals.csv"
@@ -109,7 +110,6 @@ for i, r in residuals[residuals["t"].between(*TURN)].groupby("lidar"):
           f"rms {1e3 * np.sqrt(np.average(r['rms']**2, weights = r['n'])):.1f} mm, {r['n'].mean():.0f} points")
 
 # === figure: trajectory and accumulated map ===
-FIGURES.mkdir(parents = True, exist_ok = True)
 cloud = []
 for k in range(0, len(groups), MAP_STEP):
     xyz = move(load_scan(groups[k])["xyz"], odom.loc[k, ["x", "y", "yaw"]].to_numpy(float))
@@ -130,7 +130,7 @@ for panel, margin in ((1, 25), (2, 2)):
     plt.title("map from 1 scan in 10, ICP poses" if panel == 1 else "zoom on the trajectory")
     plt.legend()
 plt.tight_layout()
-plt.savefig(FIGURES / "lidar_icp_traj.png", dpi = 130)
+save(plt.gcf(), "lidar_icp_traj.png", dpi=130)
 
 # === figure: velocities ===
 plt.figure(figsize = (12, 9))
@@ -139,14 +139,13 @@ for panel, c, scale, unit in ((1, "vx", 1, "m/s"), (3, "w", np.rad2deg(1), "deg/
     plt.plot(radar["t"], scale * radar[c], color = RADAR_C, linewidth = 1, label = "radar")
     plt.plot(odom["t_mid"], scale * odom[c], color = LIDAR_C, linewidth = 1, label = "lidar ICP")
     plt.ylabel(f"{c} [{unit}]")
-    plt.grid(color = "0.9")
+    style(plt.gca())
     plt.legend(loc = "upper right")
     plt.subplot(4, 1, panel + 1)
     plt.plot(odom["t_mid"], scale * diff[c], color = "0.4", linewidth = 1)
     plt.axhline(0, color = "k", linewidth = 0.5)
     plt.ylabel(f"lidar - radar [{unit}]")
-    plt.grid(color = "0.9")
+    style(plt.gca())
 plt.xlabel("time [s]")
 plt.tight_layout()
-plt.savefig(FIGURES / "lidar_icp_vs_radar.png", dpi = 130)
-print("saved lidar_icp_traj.png, lidar_icp_vs_radar.png")
+save(plt.gcf(), "lidar_icp_vs_radar.png", dpi=130)

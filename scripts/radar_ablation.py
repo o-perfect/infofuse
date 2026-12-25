@@ -17,7 +17,8 @@ import pandas as pd
 from scipy.integrate import cumulative_trapezoid
 
 from infofuse.ego_velocity import EGO_RADARS, estimate_all
-from infofuse.paths import DERIVED, FIGURES, LIDAR_ODOM, RADAR_EGO, cached_csv
+from infofuse.paths import DERIVED, LIDAR_ODOM, RADAR_EGO, cached_csv
+from infofuse.plotting import INK, INK_2, PALETTE, save, style
 from infofuse.radar import RADAR_NAMES, radar_extrinsics
 from infofuse.sync import build_index, group_radar
 
@@ -26,7 +27,7 @@ STILL = (0.3, 3.0)          # [s] vehicle standing
 LIDAR_TO_RADAR = -0.14      # [s] add to lidar times (README, known data issues)
 CONFIGS = {"A) radar1-8": (tuple(sorted(RADAR_NAMES)), DERIVED / "radar_ego_all8.csv"),
            "B) radar1-7": (EGO_RADARS, RADAR_EGO)}
-COLORS = {"A) radar1-8": "#257de0", "B) radar1-7": "#f47230", "lidar ICP": "#00b894"}
+COLORS = dict(zip(("A) radar1-8", "B) radar1-7", "lidar ICP"), PALETTE))
 OUT = DERIVED / "radar_ablation.csv"
 
 
@@ -77,16 +78,14 @@ yaw_l = np.rad2deg(np.cumsum(lidar["dyaw"]))
 plt.plot(lidar["t"], yaw_l, color = COLORS["lidar ICP"], lw = 2, label = "lidar ICP (time - 0.14 s)")
 ends["lidar ICP"] = (lidar["t"].iloc[-1], yaw_l.iloc[-1])
 for name, (x, y) in ends.items():
-    plt.text(x + 0.6, y, f"{y:.1f}°", color = "#191919", va = "center", fontsize = 10)
+    plt.text(x + 0.6, y, f"{y:.1f}°", color = INK, va = "center", fontsize = 10)
 plt.axvspan(*TURN, color = "#efefef", zorder = 0)
-plt.text(np.mean(TURN), -8, "turn (4-20 s)", ha = "center", color = "#666666", fontsize = 9)
+plt.text(np.mean(TURN), -8, "turn (4-20 s)", ha = "center", color = INK_2, fontsize = 9)
 plt.xlim(0, max(x for x, _ in ends.values()) + 5)
 plt.xlabel("time (s)")
 plt.ylabel("integrated yaw (deg, left +)")
 plt.title("Radar yaw with calibration.json as is: radar1-8 vs radar1-7", loc = "left")
-plt.grid(color = "#e5e5e5", lw = 0.8)
+style(plt.gca())
 plt.legend(frameon = False, loc = "upper right")
 plt.tight_layout()
-FIGURES.mkdir(parents = True, exist_ok = True)
-plt.savefig(FIGURES / "radar_ablation.png", dpi = 120)
-print(f"saved {FIGURES / 'radar_ablation.png'}")
+save(plt.gcf(), "radar_ablation.png")
