@@ -31,6 +31,7 @@ from scipy.optimize import linear_sum_assignment
 from scipy.stats import chi2
 
 from infofuse.geometry import pose_at, rot2d, to_world
+from infofuse.kf import update
 from infofuse.moving import position_cov
 
 Q_ACC = 1.0            # [m^2/s^3] white acceleration noise density (scooters speed up and turn)
@@ -115,13 +116,6 @@ def cost_matrix(tracks, meas):
     return cost, d2
 
 
-def update(tr, z, H, R):
-    S = H @ tr["P"] @ H.T + R
-    K = tr["P"] @ H.T @ np.linalg.inv(S)
-    tr["x"] = tr["x"] + K @ (z - H @ tr["x"])
-    tr["P"] = (np.eye(4) - K @ H) @ tr["P"]
-
-
 def by_step(times, det):
     """{step number: detections of that step}."""
     return dict(iter(det.groupby(np.searchsorted(times, det["t"] - 1e-3))))
@@ -163,7 +157,7 @@ def run(times, pose, det, m_hits = M_HITS, t_confirm = T_CONFIRM, t_delete = T_D
         for i, tr in enumerate(tracks):
             hit = i in assigned
             if hit:
-                update(tr, *meas[assigned[i][0]])
+                tr["x"], tr["P"], _, _ = update(tr["x"], tr["P"], *meas[assigned[i][0]])
                 tr["t_hit"] = t
             tr["hits"] = [h for h in tr["hits"] + [t] * hit if h > t - t_confirm]
             moved = np.hypot(*(tr["x"][:2] - tr["start"])) >= MIN_MOVE
