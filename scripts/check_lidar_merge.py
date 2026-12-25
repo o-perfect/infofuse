@@ -6,9 +6,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.spatial import cKDTree
 
-from infofuse.lidar import LIDAR_NAMES, group_lidar
-from infofuse.lidar_merge import (EGO_BOX, LIDAR_ID, T, crop_ego, crop_range, fit_ground, merge_scan,
-                                  remove_ground, voxel_downsample)
+from infofuse.lidar import (EGO_BOX, LIDAR_ID, LIDAR_NAMES, T, crop_ego, crop_range, fit_ground, group_lidar,
+                            merge_scan, remove_ground, voxel_downsample)
 from infofuse.plotting import save
 from infofuse.sync import build_index
 

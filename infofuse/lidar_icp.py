@@ -3,7 +3,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from infofuse.geometry import compose, move
-from infofuse.lidar_merge import LIDAR_ID, T, VOXEL, clean_scan, merge_scan
+from infofuse.lidar import LIDAR_ID, T, VOXEL, clean_scan, merge_scan
 
 MAX_RANGE = 30.0              # [m]
 MIN_RANGE = 3.0               # [m]

@@ -11,9 +11,8 @@ import pandas as pd
 
 from infofuse.geometry import sensor_to_vehicle
 from infofuse.kf import LAG
-from infofuse.lidar import LIDAR_NAMES, group_lidar
-from infofuse.lidar_merge import LIDAR_ID, crop_ego, fit_ground, height, merge_scan, voxel_downsample
-from infofuse.lidar_moving import HEIGHT, MAX_RANGE, REF_DT, detect, range_image, seen_through, to_reference
+from infofuse.lidar import (LIDAR_ID, LIDAR_NAMES, MOVING_HEIGHT, MOVING_RANGE, REF_DT, crop_ego, detect, fit_ground,
+                            group_lidar, height, merge_scan, range_image, seen_through, to_reference, voxel_downsample)
 from infofuse.paths import LIDAR_DET, LIDAR_ODOM, LIDAR_STEPS, RADAR_DET
 from infofuse.plotting import PALETTE, save, style
 from infofuse.sync import build_index
@@ -45,7 +44,7 @@ def load(k):
 def clean(cloud):
     """Points an object can have: in range, above the ground, below HEIGHT[1], one per voxel."""
     h = height(cloud, fit_ground(cloud))
-    ok = (h > HEIGHT[0]) & (h < HEIGHT[1]) & (np.hypot(cloud[:, 0], cloud[:, 1]) < MAX_RANGE)
+    ok = (h > MOVING_HEIGHT[0]) & (h < MOVING_HEIGHT[1]) & (np.hypot(cloud[:, 0], cloud[:, 1]) < MOVING_RANGE)
     return voxel_downsample(crop_ego(cloud[ok]), VOXEL)[:, :3]
 
 
