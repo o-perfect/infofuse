@@ -9,10 +9,9 @@ import pandas as pd
 
 from infofuse.geometry import to_world
 from infofuse.kf import lidar_time
-from infofuse.moving import detect
 from infofuse.paths import LIDAR_ODOM, RADAR_DET, RADAR_EGO
 from infofuse.plotting import INK, save, style
-from infofuse.radar import load_radar_group, radar_extrinsics
+from infofuse.radar import detect, load_radar_group, radar_extrinsics
 from infofuse.sync import build_index, group_radar
 
 VR_LIM = 4.0                # [m/s] color scale

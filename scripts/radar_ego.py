@@ -8,10 +8,9 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 
-from infofuse.ego_velocity import estimate_all
 from infofuse.paths import RADAR_EGO, cached_csv
 from infofuse.plotting import PALETTE, save, style
-from infofuse.radar import radar_extrinsics
+from infofuse.radar import estimate_all, radar_extrinsics
 from infofuse.sync import build_index, estimate_offset, group_radar, load_gnss
 
 YAW_OK = 20.0          # [s] GNSS heading unreliable before

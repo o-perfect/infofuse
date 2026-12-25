@@ -13,7 +13,7 @@ from scipy.stats import chi2
 
 from infofuse.geometry import pose_at, rot2d, to_world
 from infofuse.kf import update
-from infofuse.moving import position_cov
+from infofuse.radar import position_cov
 
 Q_ACC = 1.0              # [m^2/s^3] white acceleration density
 SIGMA_VR = 0.15          # [m/s]
