@@ -20,7 +20,7 @@ data/
     ├── radar_ego_all8.csv              # same with all 8 radars (scripts.radar_ablation)
     ├── radar_detections.csv            # moving objects per radar group (scripts.radar_moving)
     ├── radar_tracks.csv                # radar tracks, GNN + KF (scripts.radar_tracking)
-    ├── radar_tracking_compare.csv      # track confirmation M/N and deletion time compared
+    ├── radar_tracking_compare.csv      # track confirmation and deletion time compared
     ├── radar_ablation.csv              # radar1-8 vs radar1-7 vs lidar, summary table
     ├── kf_<sensors>[_nolag].csv        # EKF track per sensor set (scripts.fuse_ego), columns: infofuse.kf.run
     └── figures/                        # check plots from scripts/
@@ -113,8 +113,22 @@ radar -> object, so `vr = ux * v_x + uy * v_y` for an object velocity over groun
 
 `radar_tracks.csv`: one row per track and radar group, start frame of the radar ego pose (`infofuse.tracking.integrate_ego`):
 `t id x y vx vy sx sy confirmed hit d2`. `sx sy` = position std, `hit` = updated by a detection in this group,
-`d2` = its squared Mahalanobis distance (the NIS, 3 dof). The NIS of the long confirmed tracks is ~0.6, below 3
-on purpose: the measurement covariance holds the constant radar pose errors (`infofuse.moving.position_cov`).
+`d2` = its squared Mahalanobis distance (the NIS, 3 dof). The NIS of the long confirmed tracks is ~0.4, below 3
+on purpose: the measurement covariance holds the constant radar pose errors (`infofuse.moving.position_cov`)
+and the cluster length (L²/12 along the line of sight).
+
+## Moving objects from the lidar, radar + lidar tracking
+
+```
+python -m scripts.lidar_moving     # -> derived/lidar_detections.csv, lidar_steps.csv, figures/lidar_moving.png
+python -m scripts.fused_tracking [--radar-pose]   # ego pose: KF (scripts.fuse_ego) or radar -> derived/tracks_{radar,lidar,radar+lidar}.csv, tracking_compare.csv, figures/fused_tracking.png
+```
+
+`lidar_detections.csv`: one row per moving object and scan, vehicle frame: `t x y n_pts length width tall share`.
+`t` is on the radar clock (middle of the scan - 0.14 s), `x y` = middle of the visible part, no velocity.
+`lidar_steps.csv`: `t` of every scan used, also those without detections (the tracker counts misses).
+`tracks_*.csv`: same columns as `radar_tracks.csv` plus `sensor` = sensor of that step (`d2`: 3 dof radar, 2 dof lidar),
+but in the start frame of the KF pose (`kf_radar+lidar+gnss.csv`), or of the radar ego pose with `--radar-pose`.
 
 ## GNSS
 
