@@ -1,11 +1,7 @@
-"""Moving objects from the 3 lidars, whole sequence: free-space check + DBSCAN.
+"""Moving objects from the 3 lidars, whole sequence: free-space check + DBSCAN, times on the radar clock.
 
 Run: python -m scripts.lidar_moving
-Needs derived/lidar_npy (scripts.convert_lidar) and derived/lidar_odom.csv (scripts.lidar_odometry).
-Saves derived/lidar_detections.csv (one row per detection, vehicle frame),
-derived/lidar_steps.csv (one row per scan used, also without detections: the tracker counts misses)
-and derived/figures/lidar_moving.png, with the radar detections for comparison if available.
-Times t are on the radar clock: middle of the scan - 0.14 s.
+Needs lidar_npy, lidar_odom.csv. Saves lidar_detections.csv, lidar_steps.csv (every scan used), figures/lidar_moving.png.
 """
 from collections import OrderedDict
 
@@ -22,10 +18,10 @@ from infofuse.paths import LIDAR_DET, LIDAR_ODOM, LIDAR_STEPS, RADAR_DET
 from infofuse.plotting import PALETTE, save, style
 from infofuse.sync import build_index
 
-HALF_SCAN = 0.05         # [s] file name = first point, a scan lasts ~0.1 s
+HALF_SCAN = 0.05         # [s] file name = first point of a ~0.1 s scan
 REF_TOLERANCE = 0.06     # [s] accept a reference scan this far from +-REF_DT
 VOXEL = 0.1              # [m]
-KEEP = 25                # scans in memory: 2 REF_DT at 10 Hz, plus margin
+KEEP = 25                # scans in memory
 
 origins = [sensor_to_vehicle("lidar", name)[:3, 3] for name in LIDAR_NAMES]
 odom = pd.read_csv(LIDAR_ODOM)
@@ -74,7 +70,6 @@ det.to_csv(LIDAR_DET, index = False, float_format = "%.4f")
 pd.DataFrame({"t": steps}).to_csv(LIDAR_STEPS, index = False, float_format = "%.4f")
 print(f"{len(det)} detections in {det['t'].nunique()} of {len(steps)} scans, saved {LIDAR_DET}")
 
-# === figure ===
 fig, ax = plt.subplots(figsize = (12, 6))
 if RADAR_DET.exists():
     radar = pd.read_csv(RADAR_DET)

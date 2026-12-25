@@ -1,13 +1,7 @@
-"""Radar ego-velocity with and without radar8, calibration.json poses as they are.
+"""Radar ego-velocity with radar1-8 vs radar1-7 (the default), calibration.json as is.
 
 Run: python -m scripts.radar_ablation [--force]
-  A) radar1-8
-  B) radar1-7 (radar8 left out, its x is wrong in calibration.json): the default, EGO_RADARS
-For each: total yaw, yaw in the turn, w against the lidar ICP (lidar - radar, radar
-interpolated at the lidar time shifted onto radar time), w noise while standing, inlier fraction.
-Per-group results are cached in derived/radar_ego_all8.csv (A) and derived/radar_ego.csv (B,
-same as scripts.radar_ego); --force recomputes them (~5 min). Saves derived/radar_ablation.csv
-and derived/figures/radar_ablation.png. Needs derived/lidar_odom.csv (scripts.lidar_odometry).
+Needs lidar_odom.csv. Saves radar_ego_all8.csv, radar_ego.csv (cached), radar_ablation.csv, figures/radar_ablation.png.
 """
 import sys
 
@@ -65,7 +59,6 @@ table.to_csv(OUT, index = False, float_format = "%.5f")
 print(table.round(4).to_string(index = False))
 print(f"saved {OUT}")
 
-# === figure: integrated yaw over time ===
 plt.figure(figsize = (10, 5.5))
 ends = {}
 for name, ego in runs.items():

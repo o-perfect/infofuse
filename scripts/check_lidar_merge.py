@@ -1,7 +1,4 @@
-"""Check the merged lidar cloud: point counts, timing, ground, seams and top views.
-
-Run: python -m scripts.check_lidar_merge [--all]    (--all: also statistics over every scan)
-"""
+"""Check the merged lidar cloud: point counts, timing, ground, seams, top views. Run: python -m scripts.check_lidar_merge [--all]"""
 import sys
 import time
 

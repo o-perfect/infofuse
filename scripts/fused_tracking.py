@@ -1,11 +1,8 @@
-"""Tracking with radar only, lidar only and radar + lidar (GNN + KF), same ego pose and settings.
+"""Tracking with radar only, lidar only and radar + lidar, same ego pose and settings.
 
-Run: python -m scripts.fused_tracking [--radar-pose]
-Ego pose: the fused ego-motion KF, derived/kf_radar+lidar+gnss.csv (scripts.fuse_ego), or with
---radar-pose the integrated radar velocity, derived/radar_ego.csv.
-Needs derived/radar_ego.csv (step times), radar_detections.csv (scripts.radar_moving), lidar_detections.csv and
-lidar_steps.csv (scripts.lidar_moving). Saves derived/tracks_<sensors>.csv,
-derived/tracking_compare.csv and derived/figures/fused_tracking.png.
+Run: python -m scripts.fused_tracking [--radar-pose]    (ego pose: fused KF, or the integrated radar velocity)
+Needs radar_ego.csv, kf_radar+lidar+gnss.csv, radar_detections.csv, lidar_detections.csv, lidar_steps.csv.
+Saves tracks_<sensors>.csv, tracking_compare.csv, figures/fused_tracking.png.
 """
 import sys
 

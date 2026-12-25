@@ -1,7 +1,4 @@
-"""Top view of all 8 radars in the vehicle frame, to check the extrinsics.
-
-Run: python -m scripts.check_radar [group_no]   (default: middle of the sequence)
-"""
+"""Top view of the 8 radars in the vehicle frame, to check the extrinsics. Run: python -m scripts.check_radar [group_no]"""
 import sys
 
 import matplotlib.pyplot as plt
@@ -17,8 +14,7 @@ pts = load_radar_group(groups[k], extr)
 t = groups[k]["t"]
 print(f"group {k}, t = {t:.2f} s, {len(pts['doppler'])} points")
 
-# Forward is up, left is left. Each radar its own colour, with its mounting
-# position and pointing direction (sensor x-axis) drawn as a short line.
+# forward up, left on the left; each radar with its position and pointing direction
 fig, ax = plt.subplots(figsize=(10, 8))
 for i, folder in enumerate(sorted(RADAR_NAMES)):
     m = pts["sensor"] == int(folder[5:])
@@ -28,8 +24,8 @@ for i, folder in enumerate(sorted(RADAR_NAMES)):
     o, fwd = T[:3, 3], T[:3, 0] * 3.0
     ax.plot([o[1], o[1] + fwd[1]], [o[0], o[0] + fwd[0]], color=PALETTE[i], lw=2)
     ax.plot(o[1], o[0], "o", color=PALETTE[i], ms=8, mec="white", mew=2)
-ax.plot(0, 0, "+", color="#333333", ms=12, mew=2)   # rear axle
-ax.invert_xaxis()                                      # +y (left) on the left
+ax.plot(0, 0, "+", color="#333333", ms=12, mew=2)
+ax.invert_xaxis()
 ax.set_aspect("equal")
 ax.set_xlabel("y, left (m)")
 ax.set_ylabel("x, forward (m)")

@@ -7,7 +7,7 @@ from infofuse.plotting import save, style
 from infofuse.sync import build_index
 
 PLOT_TIME = 30.0    # [s] after the first measurement
-PLOT_RANGE = 30    # [m]
+PLOT_RANGE = 30     # [m]
 GAP_FACTOR = 1.5    # a gap = period longer than this many median periods
 COLORS = ("tab:blue", "tab:orange", "tab:green")
 
@@ -16,7 +16,6 @@ groups = group_lidar(idx)
 complete = [g for g in groups if all(f"lidar{i}" in g for i in range(3))]
 t_ref = np.array([g["t"] for g in complete])
 
-# === rates, gaps, offsets to lidar0 ===
 offsets = []    # [ms]
 for i in range(3):
     period = np.diff(idx.loc[idx["sensor"] == f"lidar{i}", "t"])
@@ -26,7 +25,6 @@ for i in range(3):
           f"range {offsets[i].min():+.3f}..{offsets[i].max():+.3f} ms")
 print(f"complete groups: {len(complete)} / {len(groups)}")
 
-# === figure: offsets over time + one triplet in the vehicle frame ===
 k = np.argmin(np.abs(t_ref - PLOT_TIME))
 plt.figure(figsize = (14, 6))
 plt.subplot(1, 2, 1)

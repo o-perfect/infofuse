@@ -1,7 +1,4 @@
-"""Lidar ICP parameter sweep on the standing start and the turn, against the radar ego-velocity.
-
-Run: python -m scripts.sweep_lidar_icp    -> derived/lidar_icp_sweep.csv
-"""
+"""Lidar ICP parameter sweep on the standing start and the turn, against the radar. Run: python -m scripts.sweep_lidar_icp"""
 from itertools import product
 import time
 

@@ -1,8 +1,7 @@
 """Lidar odometry (ICP) for the whole sequence, compared with the radar ego-velocity.
 
-Run: python -m scripts.lidar_odometry [--force]    (needs derived/radar_ego.csv, see scripts.radar_ego)
-Saves derived/lidar_odom.csv (cached, --force recomputes) and the figures
-derived/figures/lidar_icp_traj.png and lidar_icp_vs_radar.png.
+Run: python -m scripts.lidar_odometry [--force]
+Needs radar_ego.csv. Saves lidar_odom.csv (cached), figures/lidar_icp_traj.png, lidar_icp_vs_radar.png.
 """
 import sys
 import time
@@ -72,11 +71,9 @@ groups = group_lidar(build_index())[FIRST_SCAN:]
 odom = cached_csv(LIDAR_ODOM, compute, "--force" in sys.argv)
 residuals, radar = pd.read_csv(RESIDUALS), pd.read_csv(RADAR_EGO)
 
-# === radar dead reckoning over the same time span ===
 radar = radar[(radar["t"] >= odom["t"].iloc[0]) & (radar["t"] <= odom["t"].iloc[-1])]
 radar_pose = integrate_ego(radar.dropna(subset = ["vx", "w"]))[["x", "y", "yaw"]].to_numpy()
 
-# === time offset to the radar, on t_mid ===
 moving = odom.dropna(subset = ["vx"])
 print(f"t_mid - t: median {1e3 * np.median(moving['t_mid'] - moving['t']):+.1f} ms")
 for c in ("vx", "w"):
@@ -89,7 +86,6 @@ for c in ("vx", "w"):
     print(f"time to add to lidar t_mid to match radar, {c}: {offset:+.3f} s (corr {scores.max():.3f}); "
           f"per {OFFSET_WINDOW:.0f} s window: " + ", ".join(found))
 
-# === numbers ===
 diff = {c: odom[c] - np.interp(odom["t_mid"], radar["t"], radar[c]) for c in ("vx", "vy", "w")}
 for c, unit in (("vx", "m/s"), ("vy", "m/s"), ("w", "rad/s")):
     print(f"{c:2s} lidar - radar: RMSE {np.sqrt(np.mean(diff[c]**2)):.4f}, mean {diff[c].mean():+.4f} {unit}")
@@ -105,7 +101,6 @@ for i, r in residuals[residuals["t"].between(*TURN)].groupby("lidar"):
     print(f"  lidar{i}: mean {1e3 * np.average(r['mean'], weights = r['n']):+.2f} mm, "
           f"rms {1e3 * np.sqrt(np.average(r['rms']**2, weights = r['n'])):.1f} mm, {r['n'].mean():.0f} points")
 
-# === figure: trajectory and accumulated map ===
 cloud = []
 for k in range(0, len(groups), MAP_STEP):
     xyz = move(load_scan(groups[k])["xyz"], odom.loc[k, ["x", "y", "yaw"]].to_numpy(float))
@@ -128,7 +123,6 @@ for panel, margin in ((1, 25), (2, 2)):
 plt.tight_layout()
 save(plt.gcf(), "lidar_icp_traj.png", dpi=130)
 
-# === figure: velocities ===
 plt.figure(figsize = (12, 9))
 for panel, c, scale, unit in ((1, "vx", 1, "m/s"), (3, "w", np.rad2deg(1), "deg/s")):
     plt.subplot(4, 1, panel)

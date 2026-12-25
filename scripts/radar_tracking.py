@@ -1,11 +1,7 @@
-"""Radar-only multi-object tracking (GNN + KF) on the whole sequence, ego pose from the radar.
+"""Radar-only tracking on the whole sequence (ego pose from the radar), for several confirm/delete settings.
 
 Run: python -m scripts.radar_tracking
-Needs derived/radar_ego.csv (scripts.radar_ego) and derived/radar_detections.csv
-(scripts.radar_moving). Steps through all radar groups, also those without detections.
-Compares track confirmation (hits in a time window) and deletion time, saves derived/radar_tracking_compare.csv,
-the tracks of the default setting (infofuse.tracking constants) in derived/radar_tracks.csv
-and derived/figures/radar_tracking.png.
+Needs radar_ego.csv, radar_detections.csv. Saves radar_tracking_compare.csv, radar_tracks.csv, figures/radar_tracking.png.
 """
 import matplotlib.pyplot as plt
 import numpy as np
@@ -16,9 +12,8 @@ from infofuse.geometry import integrate_ego, pose_at, to_world
 from infofuse.plotting import INK, MUTED, PALETTE, save, style
 from infofuse.tracking import M_HITS, T_CONFIRM, T_DELETE, run, track_spans
 
-SETTINGS = [(6, 0.5, 1.5), (6, 0.5, 2.5), (8, 1.0, 1.5), (8, 1.0, 2.5)]   # (hits, in seconds, deletion time)
-LONG = 5.0          # [s] confirmed for at least this long: "long" track, used for the NIS
-SHORT = 2.0         # [s] confirmed tracks shorter than this are probably ghosts
+SETTINGS = [(6, 0.5, 1.5), (6, 0.5, 2.5), (8, 1.0, 1.5), (8, 1.0, 2.5)]   # (hits, in [s], delete after [s])
+LONG, SHORT = 5.0, 2.0      # [s] long tracks; confirmed tracks shorter than SHORT are probably ghosts
 
 
 def compare_row(tracks, setting):
@@ -52,7 +47,6 @@ span = track_spans(tracks)
 print(f"default {M_HITS} hits in {T_CONFIRM} s, delete {T_DELETE} s; longest confirmed tracks:")
 print(span.head(10).round(1).to_string())
 
-# === figure: default setting ===
 last_hit = tracks[tracks["hit"]].groupby("id")["t"].max()
 conf = tracks[tracks["confirmed"] & (tracks["t"] <= tracks["id"].map(last_hit))]   # no coasting tail
 cx, cy, _ = pose_at(pose, conf["t"])

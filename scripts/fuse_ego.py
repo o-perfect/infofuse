@@ -1,11 +1,8 @@
-"""Ego-motion EKF (infofuse.kf) on the whole sequence, any subset of radar, lidar and GNSS.
+"""Ego-motion EKF on the whole sequence, any subset of radar, lidar and GNSS.
 
 Run: python -m scripts.fuse_ego [--no-radar] [--no-lidar] [--no-gnss] [--no-lag]
-Needs derived/radar_ego.csv (scripts.radar_ego) and derived/lidar_odom.csv (scripts.lidar_odometry).
-Saves derived/kf_<sensors>[_nolag].csv and derived/figures/kf_<sensors>[_nolag].png.
-
-Runs without GNSS still get the GNSS points for comparison, and GNSS-only (which runs in the GNSS
-frame) is moved into the start frame: both with the GNSS alignment of the all-sensor run.
+Needs radar_ego.csv, lidar_odom.csv. Saves kf_<sensors>[_nolag].csv and figures/kf_<sensors>[_nolag].png.
+GNSS is put in the start frame with the all-sensor alignment when the run has none.
 """
 import sys
 
@@ -28,23 +25,21 @@ tag = "+".join(use) + ("" if lags else "_nolag")
 
 meas = load_measurements(lags)
 out = run(meas, use)
-align = out.attrs if "gnss_theta" in out.attrs else run(meas, SENSORS).attrs   # GNSS -> start frame
+align = out.attrs if "gnss_theta" in out.attrs else run(meas, SENSORS).attrs
 gnss_pose = (*align["gnss_t"], align["gnss_theta"])
-if out.attrs["frame"] == "gnss":                       # GNSS frame -> start frame
+if out.attrs["frame"] == "gnss":
     out["x"], out["y"] = to_world(gnss_pose, out["x"], out["y"])
     out["yaw"] += align["gnss_theta"]
     print("GNSS only: moved into the start frame with the all-sensor GNSS alignment")
 out.to_csv(DERIVED / f"kf_{tag}.csv", index=False)
 print(f"saved kf_{tag}.csv")
 
-# === reference tracks in the start frame ===
 gnss = meas[meas["sensor"] == "gnss"].copy()
 gnss["x"], gnss["y"] = to_world(gnss_pose, gnss["z1"], gnss["z2"])
 lidar = pd.read_csv(LIDAR_ODOM)
 radar = pd.read_csv(RADAR_EGO).dropna(subset=["vx", "w"])
 radar_pose = integrate_ego(radar)
 
-# === numbers ===
 print(f"sensors: {', '.join(use)}, lags {'on' if lags else 'off'}, frame {out.attrs['frame']}")
 for s, g in out.groupby("sensor"):
     nis = g["nis"].dropna()
@@ -65,7 +60,6 @@ length = np.hypot(np.diff(out["x"]), np.diff(out["y"])).sum()
 print(f"path {length:.1f} m from {out['t'].iloc[0]:.1f} s, end yaw {np.rad2deg(end['yaw']):+.1f} deg, "
       f"end ({end['x']:.2f}, {end['y']:.2f}) m +- ({2 * end['std_x']:.2f}, {2 * end['std_y']:.2f}) m (2 sigma)")
 
-# === figure ===
 fig = plt.figure(figsize=(17, 9))
 ax = fig.add_subplot(1, 2, 1)
 ax.plot(radar_pose["x"], radar_pose["y"], color=COLORS["radar"], lw=1, label="radar dead reckoning")

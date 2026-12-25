@@ -1,9 +1,7 @@
 """Moving objects from the 8 radars, whole sequence: Doppler residual + DBSCAN.
 
 Run: python -m scripts.radar_moving
-Needs derived/radar_ego.csv (scripts.radar_ego). Saves derived/radar_detections.csv (one row
-per detection, vehicle frame at time t) and derived/figures/radar_moving.png.
-With derived/lidar_odom.csv (scripts.lidar_odometry) the figure also has the map in the start frame.
+Needs radar_ego.csv (lidar_odom.csv for the map). Saves radar_detections.csv, figures/radar_moving.png.
 """
 import matplotlib.pyplot as plt
 import numpy as np
@@ -42,7 +40,6 @@ print(f"{len(det)} detections in {det['t'].nunique()} of {len(groups)} radar gro
       f"max {det.groupby('t').size().max()} per group")
 print(f"saved {RADAR_DET}")
 
-# === figure ===
 has_odom = LIDAR_ODOM.exists()
 fig, ax = plt.subplots(1, 1 + has_odom, figsize = (8 + 7 * has_odom, 7), squeeze = False)
 ax = ax[0]
