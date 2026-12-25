@@ -100,6 +100,12 @@ def by_step(times, det):
     return dict(iter(det.groupby(np.searchsorted(times, det["t"] - 1e-3))))
 
 
+def confirmed_part(tracks):
+    """Rows of the confirmed tracks up to their last hit (no coasting tail)."""
+    last_hit = tracks[tracks["hit"]].groupby("id")["t"].max()
+    return tracks[tracks["confirmed"] & (tracks["t"] <= tracks["id"].map(last_hit))]
+
+
 def track_spans(tracks):
     """Per confirmed track id: first and last confirmed hit (min, max) and duration, longest first."""
     span = tracks[tracks["confirmed"] & tracks["hit"]].groupby("id")["t"].agg(["min", "max"])

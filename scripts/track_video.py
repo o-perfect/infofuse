@@ -15,9 +15,11 @@ import pandas as pd
 
 from infofuse.camera import box_corners, load_camera, project
 from infofuse.geometry import from_world, pose_at
+from infofuse.kf import load_pose
 from infofuse.paths import DATA, DERIVED, FIGURES, LIDAR_DET, RADAR_DET
 from infofuse.plotting import PALETTE
 from infofuse.sync import build_index
+from infofuse.tracking import confirmed_part
 
 CAMERA_LAG = 0.0               # [s] subtracted from the camera times, never measured
 HEIGHT = 720                   # [px] of the video; the view from above is a square of this side
@@ -47,10 +49,7 @@ def text(image, label, at, color, scale=0.55):
 
 def load_tracks():
     """{id: table} of the confirmed tracks, from the confirmation to the last hit."""
-    tracks = pd.read_csv(DERIVED / "tracks_radar+lidar.csv")
-    last_hit = tracks[tracks["hit"]].groupby("id")["t"].max()
-    tracks = tracks[tracks["confirmed"] & (tracks["t"] <= tracks["id"].map(last_hit))]
-    return dict(iter(tracks.groupby("id")))
+    return dict(iter(confirmed_part(pd.read_csv(DERIVED / "tracks_radar+lidar.csv")).groupby("id")))
 
 
 def track_length(track, lidar, pose):
@@ -129,13 +128,13 @@ parser.add_argument("--from", dest="start", type=float, default=0.0)
 parser.add_argument("--to", dest="end", type=float, default=np.inf)
 args = parser.parse_args()
 
-t0_ns = int(build_index(DATA)["t_ns"].iloc[0])
+t0_ns = int(build_index()["t_ns"].iloc[0])
 frames = sorted(args.frames.glob("*.jpg"), key=frame_time_us)
 frame_t = np.array([(frame_time_us(f) * 1000 - t0_ns) / 1e9 for f in frames]) - CAMERA_LAG
 frames = [(f, t) for f, t in zip(frames, frame_t) if args.start <= t <= args.end]
 if len(frames) < 2:
     raise SystemExit(f"no camera frames in {args.frames} between {args.start} and {args.end} s")
-pose = pd.read_csv(DERIVED / "kf_radar+lidar+gnss.csv")[["t", "x", "y", "yaw"]].drop_duplicates("t", keep="last")
+pose = load_pose()
 radar, lidar = pd.read_csv(RADAR_DET), pd.read_csv(LIDAR_DET)
 tracks = load_tracks()
 length = {k: track_length(g, lidar, pose) for k, g in tracks.items()}
