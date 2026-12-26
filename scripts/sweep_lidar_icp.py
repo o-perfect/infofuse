@@ -5,9 +5,8 @@ import time
 import numpy as np
 import pandas as pd
 
-from infofuse.lidar import FIRST_SCAN, group_lidar
+from infofuse.lidar import FIRST_SCAN, clean_scan, group_lidar, merge_scan
 from infofuse.lidar_icp import MAX_CURVATURE, icp, prepare
-from infofuse.lidar_merge import clean_scan, merge_scan
 from infofuse.paths import DERIVED, RADAR_EGO
 from infofuse.sync import build_index
 

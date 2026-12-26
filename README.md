@@ -18,6 +18,21 @@ Not in git. See `data/README.md` for folder layout.
 - Cameras: 8 zips (~11 GB each) of raw `.yuv`, using 1–2 front cameras only
 - Calibration: `calibration.json` (all extrinsics are sensor → vehicle frame, origin at rear axle)
 
+## Pipeline
+
+Run from the repo root with `python -m scripts.<name>`, in this order; outputs go to `data/derived/` (see `data/README.md`):
+
+1. `convert_lidar`: lidar `.pcd` -> `.npy`, once (~4 min)
+2. `radar_ego`: radar ego-velocity
+3. `lidar_odometry`: lidar ICP odometry
+4. `fuse_ego`: ego-motion EKF (`--no-radar`, `--no-lidar`, `--no-gnss`, `--no-lag`)
+5. `moving_objects`: radar and lidar detections (~3 min)
+6. `track_objects`: multi-object tracking, sensor and settings comparisons
+7. `track_video`: tracks as boxes on the camera video
+
+On the side: `check_data` (sanity figures of the raw data), `radar_ablation` (radar1-8 vs radar1-7), `sweep_lidar_icp` (ICP parameters, ~40 min).
+Library code is in `infofuse/`: one module per sensor (`radar`, `lidar`, `gnss`, `camera`), plus `sync` (time index), `geometry` (frames and poses), `lidar_icp`, `kf` (ego-motion EKF), `tracking`, `paths` and `plotting`.
+
 ## Part 1: Ego-motion (core)
 
 - [ ] Load and time-sync radar, lidar, GNSS (lidar, radar done; GNSS offset open)
@@ -36,10 +51,10 @@ Not in git. See `data/README.md` for folder layout.
 ## Part 2: Multi-object tracking
 
 - [x] Moving radar points = points that don't fit ego-velocity
-- [x] Moving lidar points: free-space check against the scans 1 s before and after (`infofuse.lidar_moving`)
+- [x] Moving lidar points: free-space check against the scans 1 s before and after (`infofuse.lidar`)
 - [x] Cluster moving points (DBSCAN), radar and lidar
 - [x] Track with GNN + Kalman filter, radar only
-- [x] Add lidar measurements: sequential radar/lidar update, confirmation on radar + lidar hits together (`scripts.fused_tracking`)
+- [x] Add lidar measurements: sequential radar/lidar update, confirmation on radar + lidar hits together (`scripts.track_objects`)
 - [ ] IMM (constant velocity + coordinated turn) for turning scooters
 - [ ] Optional: JPDA, compare with GNN
 
@@ -80,23 +95,23 @@ The camera is used for visualisation and validation, not as a fusion input.
 - GNSS altitude drifts ~18 m, don't use z
 - Radar Doppler is not ego-motion compensated. Sign: approaching static points are negative
 - The car starts moving at ~3.2 s (radar), but GNSS has no fix until ~11.4 s and reports speed 0 before that
-- GNSS speed seems to lag radar ego-speed by ~0.36 s (speed cross-correlation, broad peak; clearest at the stop at ~62.5 s). Applied in the KF (`infofuse.kf_inputs.LAG`, `--no-lag` turns it off), assumed to hold for the position too
+- GNSS speed seems to lag radar ego-speed by ~0.36 s (speed cross-correlation, broad peak; clearest at the stop at ~62.5 s). Applied in the KF (`infofuse.kf.LAG`, `--no-lag` turns it off), assumed to hold for the position too
 - Lidar folders are numbered 0–2 but the PDF names them 1–3 - lidar0 = Front, lidar1 = Left, lidar2 = Right
 - lidar2 per-point timestamps are not Unix time: use filename + time since the first point (`dt` in the `.npy`)
 - Ground is at z ≈ -0.33 m in the vehicle frame; building floors ~0.5 m higher are not removed as ground
 - The 3 lidar sectors do not overlap (blind gaps at about ±55°), so lidar-to-lidar alignment can't be checked from one scan
-- A large metal object close to the car (the teal cart, 7-16 s) gives a tail of ghost radar points behind it, up to 50 m long, same line of sight and Doppler: `infofuse.moving` drops most of them
+- A large metal object close to the car (the teal cart, 7-16 s) gives a tail of ghost radar points behind it, up to 50 m long, same line of sight and Doppler: `infofuse.radar` drops most of them
 - Radar detections are ~1.4 deg too far left of the lidar ones and of the camera image, because of the radar mounting yaw in `calibration.json` (0.25 m at 10 m, 0.7 m at 30 m). Not corrected, on purpose: boxes on the camera video fed by the radar are shifted by that much
 - The video keeps a track between two detections far apart (Kalman prediction only): `scripts.track_video` prints these stretches. Track 143 (55-57.5 s, radar only) is almost certainly false, probably a radar reflection of the scooter
-- Radar detections use all 8 radars with the `calibration.json` poses as they are: the radar8 x error (0.65 m) and the mounting yaw errors (~1.5°) go into the detection covariance for tracking (`infofuse.moving.position_cov`), they are not corrected
+- Radar detections use all 8 radars with the `calibration.json` poses as they are: the radar8 x error (0.65 m) and the mounting yaw errors (~1.5°) go into the detection covariance for tracking (`infofuse.radar.position_cov`), they are not corrected
 - The person walking next to the car is a weak radar target: radial speed 0.3-0.7 m/s, detected in ~40 % of the radar groups
 - Someone seems to walk next to the vehicle (about 1.5 m to the left) for most of the drive: not static, mask it for ICP
-- The lidars do not see the vehicle itself: the ego box (`infofuse.lidar_merge.EGO_BOX`) removes 0 points over all 677 scans and is only a safeguard; the blob at x ~ 0, y ~ 1.5 m is that person
+- The lidars do not see the vehicle itself: the ego box (`infofuse.lidar.EGO_BOX`) removes 0 points over all 677 scans and is only a safeguard; the blob at x ~ 0, y ~ 1.5 m is that person
 - Lidar moving points (free-space check) are ~13 % false: strips of walls and parked-car edges, and bushes seen through the gaps between parked cars (4-12 m away). The tracker (`infofuse.tracking`) confirms a track after 8 radar + lidar hits in 1 s and only once it has moved 1 m, and starts no track within 3 m of a confirmed one (the cart is 2.7 m long). With radar + lidar: 13 confirmed tracks, 3 short (< 2 s), the cart is one track (6.4-28 s), the person one track (11.1-63.4 s). Two spurious tracks of ~6 s each remain: a radar ghost at 11-21 m (9.4-15.7 s, 8 hits) and one at 7-9 m (13.7-19.2 s, almost all lidar). These thresholds were chosen on this same sequence, there is no separate test drive. Lidar NIS ~0.5 instead of 2: `SIGMA_LIDAR` (0.3 m) covers the offset of seeing only the visible side, the scan-to-scan noise is smaller. `T_DELETE` 2.5 s bridges the ~2 s gaps of a scooter crossing the line of sight (vr ~ 0); 1.5 s splits it
-- Lidar free-space check (`infofuse.lidar_moving`): the range image keeps the nearest return of each cell and its neighbours, so small pose or calibration errors at the edges of static objects do not look like motion. `REF_DT` 1 s lets a person at 0.7 m/s leave its place. Clusters larger than 4 m, flatter than 0.25 m or less than 70 % moving inside their box are dropped (an object moves as a whole, a wrong strip on a parked car does not)
-- `calibration.json` puts RadarRearRight (radar8) at x = 1.27 m, but the data say ~0.6 m (RearLeft is at 0.63 m). With it the radar yaw rate is ~20 % too low (total -85° vs -107° lidar ICP), so radar8 is left out of the ego-velocity (`infofuse.ego_velocity.EGO_RADARS`): radar1-7 give -115° (`scripts.radar_ablation`). Re-calibrating the radars on the data (positions and mounting yaw) could do better, not done
-- Radar ego-velocity also fits vy as a check of the extrinsics: |vy| ≤ 0.10 m/s (radar1-7). radar8 is kept for moving objects (the only radar that sees well behind the car): its wrong x shifts its points by ~0.65 m but changes the Doppler residual by ≤ 0.1 m/s, below `infofuse.moving.MIN_SPEED` (0.3 m/s)
-- Lidar clock seems ~0.14 s behind the radar: lidar ICP velocities, stamped at `t_mid`, line up with the radar after subtracting 0.14 s (vx and w, constant over the drive). Not from the ICP or the scan time convention (+9 ms). Applied in the KF (`infofuse.kf_inputs.LAG`, `--no-lag` turns it off)
+- Lidar free-space check (`infofuse.lidar`): the range image keeps the nearest return of each cell and its neighbours, so small pose or calibration errors at the edges of static objects do not look like motion. `REF_DT` 1 s lets a person at 0.7 m/s leave its place. Clusters larger than 4 m, flatter than 0.25 m or less than 70 % moving inside their box are dropped (an object moves as a whole, a wrong strip on a parked car does not)
+- `calibration.json` puts RadarRearRight (radar8) at x = 1.27 m, but the data say ~0.6 m (RearLeft is at 0.63 m). With it the radar yaw rate is ~20 % too low (total -85° vs -107° lidar ICP), so radar8 is left out of the ego-velocity (`infofuse.radar.EGO_RADARS`): radar1-7 give -115° (`scripts.radar_ablation`). Re-calibrating the radars on the data (positions and mounting yaw) could do better, not done
+- Radar ego-velocity also fits vy as a check of the extrinsics: |vy| ≤ 0.10 m/s (radar1-7). radar8 is kept for moving objects (the only radar that sees well behind the car): its wrong x shifts its points by ~0.65 m but changes the Doppler residual by ≤ 0.1 m/s, below `infofuse.radar.MIN_SPEED` (0.3 m/s)
+- Lidar clock seems ~0.14 s behind the radar: lidar ICP velocities, stamped at `t_mid`, line up with the radar after subtracting 0.14 s (vx and w, constant over the drive). Not from the ICP or the scan time convention (+9 ms). Applied in the KF (`infofuse.kf.LAG`, `--no-lag` turns it off)
 - Lidar ICP is noisier around 29-35, 42-45 and 53 s (less geometry, lower `min_eig`)
 - Lidar ICP parameters (`scripts.sweep_lidar_icp`: standing start + turn 7-14 s, error against the radar): voxel 0.2 m (0.1 m: vy error 0.023 vs 0.033 m/s at 2.5x the time; 0.5 m: 3x faster but 0.049 m/s); max range 30 m beats 60 m and is faster; min range 3 m (the person stays within ~2.1 m); curvature filter 0.01 removes the standing vx bias (-0.011 -> 0.001 m/s) and is 2-4x faster. The other ICP parameters are typical values, not tuned. The points the ICP uses are ~65 ms after the file name on average (scan ~95 ms), so `t_mid` uses that mean time
 - Lidar `.pcd` files are ASCII and slow to load; use the converted `.npy`

@@ -10,11 +10,10 @@ import numpy as np
 import pandas as pd
 from scipy.integrate import cumulative_trapezoid
 
-from infofuse.ego_velocity import EGO_RADARS, estimate_all
-from infofuse.kf_inputs import lidar_time
+from infofuse.kf import lidar_time
 from infofuse.paths import DERIVED, LIDAR_ODOM, RADAR_EGO, cached_csv
 from infofuse.plotting import INK, INK_2, PALETTE, save, style
-from infofuse.radar import RADAR_NAMES, radar_extrinsics
+from infofuse.radar import EGO_RADARS, RADAR_NAMES, estimate_all, radar_extrinsics
 from infofuse.sync import build_index, group_radar
 
 TURN = (4.0, 20.0)          # [s]
