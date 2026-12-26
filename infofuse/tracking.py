@@ -13,7 +13,7 @@ from scipy.stats import chi2
 
 from infofuse.geometry import pose_at, rot2d, to_world
 from infofuse.kf import update
-from infofuse.moving import position_cov
+from infofuse.radar import position_cov
 
 Q_ACC = 1.0              # [m^2/s^3] white acceleration density
 SIGMA_VR = 0.15          # [m/s]
@@ -98,6 +98,12 @@ def cost_matrix(tracks, meas):
 def by_step(times, det):
     """{step number: detections of that step}."""
     return dict(iter(det.groupby(np.searchsorted(times, det["t"] - 1e-3))))
+
+
+def confirmed_part(tracks):
+    """Rows of the confirmed tracks up to their last hit (no coasting tail)."""
+    last_hit = tracks[tracks["hit"]].groupby("id")["t"].max()
+    return tracks[tracks["confirmed"] & (tracks["t"] <= tracks["id"].map(last_hit))]
 
 
 def track_spans(tracks):

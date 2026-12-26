@@ -14,6 +14,7 @@ LIDAR_ODOM = DERIVED / "lidar_odom.csv"
 RADAR_DET = DERIVED / "radar_detections.csv"
 LIDAR_DET = DERIVED / "lidar_detections.csv"
 LIDAR_STEPS = DERIVED / "lidar_steps.csv"
+KF_FUSED = DERIVED / "kf_radar+lidar+gnss.csv"
 
 
 def cached_csv(path, compute, force=False):

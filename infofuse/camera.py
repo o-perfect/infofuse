@@ -11,7 +11,7 @@ from typing import NamedTuple
 import cv2
 import numpy as np
 
-from infofuse.calibration import sensor_to_vehicle
+from infofuse.geometry import sensor_to_vehicle
 from infofuse.paths import CALIBRATION
 
 MIN_DEPTH = 0.5      # [m] points closer to the camera plane (or behind it) are not projected
